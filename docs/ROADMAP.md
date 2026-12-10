@@ -37,9 +37,10 @@ Spare days 16-18: catch-up, or a stretch goal (second domain: fixing failing uni
 
 ## Daily workflow
 
+0. Sketch a simple flowchart of the change first
 1. `git checkout main && git pull`
-2. `git checkout -b day-NN-short-name`
+2. `git checkout -b feat/what-it-does` (name it after the change, not the day)
 3. Build with small, clear commits
 4. `pytest` passes locally
-5. Push, open PR "Day N: ...", wait for green CI
-6. Squash-merge, add 2-3 lines to `DEVLOG.md`
+5. Push, open a PR whose title says what it adds, wait for green CI
+6. Review, then squash-merge (only the repo owner merges), add 2-3 lines to `DEVLOG.md`

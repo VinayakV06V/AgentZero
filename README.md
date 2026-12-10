@@ -7,7 +7,7 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: Day 1 of 15. See the [roadmap](docs/ROADMAP.md).
+> Status: scaffold and data loader done. Next: LLM wrapper. See the [roadmap](docs/ROADMAP.md).
 
 ## How it works
 
@@ -36,6 +36,7 @@ pip install -e ".[dev]"
 cp .env.example .env    # add your API key
 pytest
 python -m agentzero info
+python -m agentzero data   # downloads 5 small databases, prints the train/test split
 ```
 
 ## Project layout
