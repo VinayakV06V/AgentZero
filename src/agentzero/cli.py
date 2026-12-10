@@ -14,6 +14,9 @@ def build_parser() -> argparse.ArgumentParser:
     data = sub.add_parser("data", help="download the Spider databases and show the train/test split")
     data.add_argument("--per-db", type=int, default=20, help="questions to use per database")
     data.add_argument("--seed", type=int, default=42, help="seed for the train/test split")
+    data.add_argument(
+        "--check", action="store_true", help="run every correct SQL on its database as a sanity check"
+    )
     return parser
 
 
@@ -25,7 +28,7 @@ def cmd_info() -> int:
     return 0
 
 
-def cmd_data(per_db: int, seed: int) -> int:
+def cmd_data(per_db: int, seed: int, check: bool = False) -> int:
     from agentzero.data import DEFAULT_DB_IDS, download_spider, load_examples, split_examples
 
     s = load_settings()
@@ -38,7 +41,28 @@ def cmd_data(per_db: int, seed: int) -> int:
         n_tr = sum(e.db_id == db_id for e in train)
         n_te = sum(e.db_id == db_id for e in test)
         print(f"  {db_id:<26} {n_tr:>3} train  {n_te:>3} test")
+    print("example question:", train[0].question)
+    print("its correct SQL: ", train[0].gold_sql)
+    if check:
+        return check_gold_sql(train + test)
     return 0
+
+
+def check_gold_sql(examples) -> int:
+    import sqlite3
+
+    failed = 0
+    for ex in examples:
+        con = sqlite3.connect(f"file:{ex.db_path}?mode=ro", uri=True)
+        try:
+            con.execute(ex.gold_sql).fetchall()
+        except sqlite3.Error as err:
+            failed += 1
+            print(f"  FAILED {ex.id}: {err}")
+        finally:
+            con.close()
+    print(f"correct SQL runs on its database: {len(examples) - failed}/{len(examples)}")
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -46,6 +70,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "info":
         return cmd_info()
     if args.command == "data":
-        return cmd_data(args.per_db, args.seed)
+        return cmd_data(args.per_db, args.seed, args.check)
     build_parser().print_help()
     return 0
