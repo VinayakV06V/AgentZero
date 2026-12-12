@@ -7,7 +7,7 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: scaffold, data loader and LLM wrapper done. Next: baseline SQL agent. See the [roadmap](docs/ROADMAP.md).
+> Status: scaffold, data loader, LLM wrapper and setup checker done. Next: baseline SQL agent. See the [roadmap](docs/ROADMAP.md).
 
 ## How it works
 
@@ -24,7 +24,7 @@ Question ──► Agent writes SQL ──► Grader ──► Run log ──►
 
 ## Results
 
-_Coming on Day 11: learning curve (baseline vs. with memory)._
+_Coming soon: learning curve (baseline vs. with memory)._
 
 ## Quick start
 
@@ -37,6 +37,7 @@ cp .env.example .env    # pick a provider and add its API key
 pytest
 python -m agentzero info
 python -m agentzero data   # downloads 5 small databases, prints the train/test split
+python -m agentzero doctor   # checks Python, data and AI provider, tells you how to fix problems
 python -m agentzero llm "Say hello in five words"   # checks your model setup
 ```
 
@@ -48,7 +49,7 @@ Set `AGENTZERO_PROVIDER` in `.env`:
 | --- | --- | --- |
 | `anthropic` | `ANTHROPIC_API_KEY` (or `ant auth login`) | `claude-opus-5-5` (set `AGENTZERO_MODEL=claude-haiku-5-5` for a much cheaper run) |
 | `openai` | `OPENAI_API_KEY` and `AGENTZERO_MODEL` | none, name one |
-| `ollama` | [Ollama](https://ollama.com) running locally, free | `qwen2.5-coder:7b` |
+| `ollama` | [Ollama](https://ollama.com) running locally, free ([setup guide](docs/SETUP_OLLAMA.md)) | `qwen2.5-coder:7b` |
 
 Every answer is cached in `.cache/llm/`, so re-running the same prompt costs nothing.
 
@@ -59,8 +60,8 @@ src/agentzero/   the agent package (cli, config; more each day)
 tests/           pytest tests, run by CI on every PR
 data/            benchmark databases (downloaded, not committed)
 runs/            results of each eval run (not committed)
-docs/ROADMAP.md  the 15-day plan
-DEVLOG.md        one short entry per day
+docs/ROADMAP.md  the build plan and progress
+DEVLOG.md        dated notes on each change
 ```
 
 ## License
