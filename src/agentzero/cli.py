@@ -17,14 +17,36 @@ def build_parser() -> argparse.ArgumentParser:
     data.add_argument(
         "--check", action="store_true", help="run every correct SQL on its database as a sanity check"
     )
+    llm = sub.add_parser("llm", help="send one prompt to the configured model and show the answer")
+    llm.add_argument("prompt", help="the text to send")
+    llm.add_argument("--no-cache", action="store_true", help="always call the API, skip the cache")
     return parser
+
+
+def cmd_llm(prompt: str, no_cache: bool) -> int:
+    from agentzero.llm import LLMError, make_llm
+
+    s = load_settings()
+    try:
+        llm = make_llm(s)
+        answer = llm.ask(prompt, use_cache=not no_cache)
+    except LLMError as err:
+        print(f"error: {err}")
+        return 1
+    print(answer)
+    u = llm.usage
+    source = "cache (free)" if u.cache_hits else f"{s.provider} API"
+    print(f"\n[{s.model} via {source} | tokens in {u.input_tokens}, out {u.output_tokens}]")
+    return 0
 
 
 def cmd_info() -> int:
     s = load_settings()
+    print(f"provider: {s.provider}")
     print(f"model:    {s.model}")
     print(f"data dir: {s.data_dir}")
     print(f"runs dir: {s.runs_dir}")
+    print(f"cache:    {s.cache_dir}")
     return 0
 
 
@@ -71,5 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_info()
     if args.command == "data":
         return cmd_data(args.per_db, args.seed, args.check)
+    if args.command == "llm":
+        return cmd_llm(args.prompt, args.no_cache)
     build_parser().print_help()
     return 0

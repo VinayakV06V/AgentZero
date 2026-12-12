@@ -7,7 +7,7 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: scaffold and data loader done. Next: LLM wrapper. See the [roadmap](docs/ROADMAP.md).
+> Status: scaffold, data loader and LLM wrapper done. Next: baseline SQL agent. See the [roadmap](docs/ROADMAP.md).
 
 ## How it works
 
@@ -32,12 +32,25 @@ _Coming on Day 11: learning curve (baseline vs. with memory)._
 git clone https://github.com/VinayakV06V/AgentZero.git
 cd AgentZero
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env    # add your API key
+pip install -e ".[dev,anthropic]"   # or .[dev,openai]; Ollama needs no extra
+cp .env.example .env    # pick a provider and add its API key
 pytest
 python -m agentzero info
 python -m agentzero data   # downloads 5 small databases, prints the train/test split
+python -m agentzero llm "Say hello in five words"   # checks your model setup
 ```
+
+### Choosing the AI model
+
+Set `AGENTZERO_PROVIDER` in `.env`:
+
+| Provider | What you need | Default model |
+| --- | --- | --- |
+| `anthropic` | `ANTHROPIC_API_KEY` (or `ant auth login`) | `claude-opus-5-5` (set `AGENTZERO_MODEL=claude-haiku-5-5` for a much cheaper run) |
+| `openai` | `OPENAI_API_KEY` and `AGENTZERO_MODEL` | none, name one |
+| `ollama` | [Ollama](https://ollama.com) running locally, free | `qwen2.5-coder:7b` |
+
+Every answer is cached in `.cache/llm/`, so re-running the same prompt costs nothing.
 
 ## Project layout
 
