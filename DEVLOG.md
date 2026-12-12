@@ -1,14 +1,20 @@
 # Dev log
 
-## Day 1
-- Repo scaffold: package layout, CLI with `info` command, pytest, ruff, GitHub Actions CI.
+## 2026-12-12: setup checker
+- New command `python -m agentzero doctor`: checks Python, the Spider data and the AI provider
+  (Ollama running and model pulled, or API key set) and prints how to fix each problem.
+- `docs/SETUP_OLLAMA.md`: free local setup, including the fix for download timeouts.
 
-## Day 2
-- Data loader: downloads 5 Spider databases + questions, loads them, and splits 100 questions
-  into 70 train / 30 test (stratified by database, fixed seed). New command: `python -m agentzero data`.
-- Tests build a tiny fake Spider folder on the fly, so CI never needs the internet.
-
-## Day 3
-- LLM wrapper: `LLM.ask(prompt)` with a disk cache (same prompt + model = no second API call)
-  and token counting. Providers: Anthropic, OpenAI, Ollama, and a fake one for tests.
+## 2026-12-11: LLM wrapper
+- `LLM.ask(prompt)` with a disk cache (same prompt + model = no second API call) and token counting.
+  Providers: Anthropic, OpenAI, Ollama, and a fake one for tests.
 - New command: `python -m agentzero llm "..."` to check the model setup.
+
+## 2026-12-10: data loader
+- Downloads 5 Spider databases + questions, loads them, and splits 100 questions into
+  70 train / 30 test (stratified by database, fixed seed). New command: `python -m agentzero data`.
+- Tests build a tiny fake Spider folder on the fly, so CI never needs the internet.
+- CI job `real-data` downloads the real databases and checks all 100 correct SQL queries run.
+
+## 2026-12-09: project scaffold
+- Package layout, CLI with `info` command, pytest, ruff, GitHub Actions CI.
