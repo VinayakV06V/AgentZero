@@ -17,6 +17,10 @@ def build_parser() -> argparse.ArgumentParser:
     data.add_argument(
         "--check", action="store_true", help="run every correct SQL on its database as a sanity check"
     )
+    ask = sub.add_parser("ask", help="turn an English question into SQL for one database")
+    ask.add_argument("question", nargs="?", help="the question in plain English")
+    ask.add_argument("--db", help="database id, e.g. concert_singer")
+    ask.add_argument("--example", help="a Spider question id, e.g. concert_singer-0003")
     sub.add_parser("doctor", help="check Python, data and AI provider setup, with fixes")
     llm = sub.add_parser("llm", help="send one prompt to the configured model and show the answer")
     llm.add_argument("prompt", help="the text to send")
@@ -38,6 +42,43 @@ def cmd_llm(prompt: str, no_cache: bool) -> int:
     u = llm.usage
     source = "cache (free)" if u.cache_hits else f"{s.provider} API"
     print(f"\n[{s.model} via {source} | tokens in {u.input_tokens}, out {u.output_tokens}]")
+    return 0
+
+
+def cmd_ask(question: str | None, db: str | None, example: str | None) -> int:
+    from agentzero.agent import SQLAgent
+    from agentzero.data import DEFAULT_DB_IDS, db_file, load_examples
+    from agentzero.llm import LLMError, make_llm
+
+    s = load_settings()
+    gold = None
+    if example:
+        found = [e for e in load_examples(s.data_dir, DEFAULT_DB_IDS) if e.id == example]
+        if not found:
+            print(f"error: no question with id '{example}'. Run `python -m agentzero data` first.")
+            return 1
+        question, db, gold = found[0].question, found[0].db_id, found[0].gold_sql
+    if not question or not db:
+        print('usage: agentzero ask "question" --db DB_ID   or   agentzero ask --example ID')
+        print(f"databases: {', '.join(DEFAULT_DB_IDS)}")
+        return 2
+    db_path = db_file(s.data_dir, db)
+    if not db_path.exists():
+        print(f"error: database '{db}' not found. Run `python -m agentzero data` first.")
+        return 1
+
+    try:
+        llm = make_llm(s)
+        result = SQLAgent(llm).answer(question, db_path)
+    except LLMError as err:
+        print(f"error: {err}")
+        return 1
+    print(f"question:    {question}")
+    print(f"agent SQL:   {result.sql}")
+    if gold:
+        print(f"correct SQL: {gold}")
+    source = "cache" if llm.usage.cache_hits else s.provider
+    print(f"[{s.model} via {source}]")
     return 0
 
 
@@ -104,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_info()
     if args.command == "data":
         return cmd_data(args.per_db, args.seed, args.check)
+    if args.command == "ask":
+        return cmd_ask(args.question, args.db, args.example)
     if args.command == "doctor":
         return cmd_doctor()
     if args.command == "llm":

@@ -1,0 +1,74 @@
+"""The SQL agent: English question + database in, one SQLite query out.
+
+This is the baseline: no lessons yet. The `lessons` argument is already here so the
+learning loop can plug in later without changing how the agent is called.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from agentzero.data import get_schema
+from agentzero.llm import LLM
+
+SYSTEM_PROMPT = (
+    "You are an expert at writing SQLite queries. "
+    "Given a database schema and a question, write ONE SQLite query that answers it. "
+    "Use only tables and columns that exist in the schema. "
+    "Reply with the query inside a ```sql code block and nothing else."
+)
+
+
+@dataclass
+class AgentAnswer:
+    sql: str  # the query we will run
+    prompt: str  # exactly what was sent, kept for debugging and the dashboard
+    raw: str  # the model's full reply
+
+
+def build_prompt(question: str, schema: str, lessons: list[str] | None = None) -> str:
+    parts = [f"### Database schema\n{schema}"]
+    if lessons:
+        tips = "\n".join(f"- {lesson}" for lesson in lessons)
+        parts.append(f"### Lessons from earlier mistakes\n{tips}")
+    parts.append(f"### Question\n{question}")
+    parts.append("### SQL")
+    return "\n\n".join(parts)
+
+
+_FENCED = re.compile(r"```(?:sql|sqlite)?\s*\n?(.*?)```", re.DOTALL | re.IGNORECASE)
+# Where the query starts: a line beginning with SELECT/WITH (any case), else an
+# upper-case SELECT/WITH anywhere (so "we select the names" in prose is skipped).
+_LINE_START = re.compile(r"^\s*(WITH|SELECT)\b", re.IGNORECASE | re.MULTILINE)
+_UPPER_START = re.compile(r"\b(WITH|SELECT)\b")
+
+
+def extract_sql(reply: str) -> str:
+    """Pull the SQL query out of a model reply.
+
+    Handles ```sql fences, chatty text around the query, and several statements
+    (only the first is kept, since the grader runs one query).
+    """
+    match = _FENCED.search(reply)
+    text = match.group(1) if match else reply
+    start = _LINE_START.search(text) or _UPPER_START.search(text)
+    if start:
+        text = text[start.start() :]
+    sql = text.strip()
+    if ";" in sql:
+        sql = sql.split(";", 1)[0]
+    return " ".join(sql.split())  # one line, single spaces
+
+
+class SQLAgent:
+    def __init__(self, llm: LLM):
+        self.llm = llm
+
+    def answer(
+        self, question: str, db_path: Path, lessons: list[str] | None = None
+    ) -> AgentAnswer:
+        prompt = build_prompt(question, get_schema(db_path), lessons)
+        raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
+        return AgentAnswer(sql=extract_sql(raw), prompt=prompt, raw=raw)

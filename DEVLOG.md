@@ -1,5 +1,11 @@
 # Dev log
 
+## 2026-12-13: baseline SQL agent
+- `SQLAgent.answer(question, db)`: reads the table layout, builds the prompt, asks the model,
+  and pulls a clean query out of the reply (code fences, chatty text, extra statements).
+- New command: `python -m agentzero ask "..." --db DB` or `--example ID` (shows the correct SQL too).
+- The prompt already has a slot for lessons, used later by the learning loop.
+
 ## 2026-12-12: setup checker
 - New command `python -m agentzero doctor`: checks Python, the Spider data and the AI provider
   (Ollama running and model pulled, or API key set) and prints how to fix each problem.

@@ -7,7 +7,7 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: scaffold, data loader, LLM wrapper and setup checker done. Next: baseline SQL agent. See the [roadmap](docs/ROADMAP.md).
+> Status: baseline SQL agent works (no learning yet). Next: grader that checks its answers. See the [roadmap](docs/ROADMAP.md).
 
 ## How it works
 
@@ -39,6 +39,8 @@ python -m agentzero info
 python -m agentzero data   # downloads 5 small databases, prints the train/test split
 python -m agentzero doctor   # checks Python, data and AI provider, tells you how to fix problems
 python -m agentzero llm "Say hello in five words"   # checks your model setup
+python -m agentzero ask --example concert_singer-0000   # agent's SQL next to the correct SQL
+python -m agentzero ask "How many singers are older than 30?" --db concert_singer
 ```
 
 ### Choosing the AI model
