@@ -1,5 +1,13 @@
 # Dev log
 
+## 2026-12-14: grader
+- `grade(agent_sql, correct_sql, db)` runs both queries and compares the result rows, so a
+  differently worded query still passes if it returns the same answer.
+- Row order only matters when the correct query has ORDER BY; 2.0 and 2 count as equal.
+- Every failure gets a reason: wrong rows (with a sample of both), SQL error, timeout, or empty.
+- Queries run read-only with a time limit, so a bad query can't change or hang the database.
+- `ask --example ID` now prints PASS or FAIL.
+
 ## 2026-12-13: baseline SQL agent
 - `SQLAgent.answer(question, db)`: reads the table layout, builds the prompt, asks the model,
   and pulls a clean query out of the reply (code fences, chatty text, extra statements).

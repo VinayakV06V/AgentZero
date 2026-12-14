@@ -7,7 +7,7 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: baseline SQL agent works (no learning yet). Next: grader that checks its answers. See the [roadmap](docs/ROADMAP.md).
+> Status: baseline SQL agent and grader work (no learning yet). Next: eval runner for the baseline score. See the [roadmap](docs/ROADMAP.md).
 
 ## How it works
 
