@@ -1,5 +1,12 @@
 # Dev log
 
+## 2026-12-14: eval runner
+- New command `python -m agentzero eval`: asks the agent all 30 test questions, grades each one
+  and prints the score, the score per database and why the failed answers failed.
+- Every run is saved to `runs/<date_time>_test/results.json` (question, agent SQL, grade, time),
+  so later runs with lessons can be compared against this baseline.
+- `--split train` runs the 70 training questions instead; `--limit N` does a quick check.
+
 ## 2026-12-14: grader
 - `grade(agent_sql, correct_sql, db)` runs both queries and compares the result rows, so a
   differently worded query still passes if it returns the same answer.

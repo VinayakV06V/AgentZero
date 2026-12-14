@@ -1,0 +1,137 @@
+"""Run the agent on a set of questions, grade every answer and save the results.
+
+One run = one folder in `runs/`:
+
+    runs/2026-12-14_183015_test/results.json   every question, the agent's SQL and its grade
+
+The score on the test questions before any learning is the baseline. Later runs
+(with lessons) are compared against it to draw the learning curve.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+
+from agentzero.data import Example
+from agentzero.grader import grade
+from agentzero.llm import LLMError
+
+LLM_ERROR = "llm_error"  # the model call itself failed, so there is no SQL to grade
+
+
+@dataclass
+class QuestionResult:
+    """What happened on one question."""
+
+    id: str
+    db_id: str
+    question: str
+    gold_sql: str
+    agent_sql: str
+    status: str  # "pass", "wrong_rows", "sql_error", "timeout", "empty" or "llm_error"
+    detail: str = ""
+    seconds: float = 0.0
+
+    @property
+    def passed(self) -> bool:
+        return self.status == "pass"
+
+
+def run_eval(
+    agent,
+    examples: list[Example],
+    lessons: list[str] | None = None,
+    on_result: Callable[[int, QuestionResult], None] | None = None,
+) -> list[QuestionResult]:
+    """Ask the agent every question and grade each answer. `on_result` is called after each one."""
+    results = []
+    for i, ex in enumerate(examples, start=1):
+        start = time.perf_counter()
+        try:
+            answer = agent.answer(ex.question, ex.db_path, lessons)
+            sql = answer.sql
+            g = grade(sql, ex.gold_sql, ex.db_path)
+            status, detail = g.status, g.detail
+        except LLMError as err:
+            sql, status, detail = "", LLM_ERROR, str(err)
+        result = QuestionResult(
+            id=ex.id,
+            db_id=ex.db_id,
+            question=ex.question,
+            gold_sql=ex.gold_sql,
+            agent_sql=sql,
+            status=status,
+            detail=detail,
+            seconds=round(time.perf_counter() - start, 2),
+        )
+        results.append(result)
+        if on_result:
+            on_result(i, result)
+    return results
+
+
+def summarize(results: list[QuestionResult]) -> dict:
+    """Score overall, per database, and how many failures of each kind."""
+    total = len(results)
+    passed = sum(r.passed for r in results)
+    by_db: dict[str, dict[str, int]] = {}
+    for r in results:
+        row = by_db.setdefault(r.db_id, {"passed": 0, "total": 0})
+        row["total"] += 1
+        row["passed"] += r.passed
+    failures = Counter(r.status for r in results if not r.passed)
+    return {
+        "total": total,
+        "passed": passed,
+        "score": round(passed / total, 4) if total else 0.0,
+        "by_db": dict(sorted(by_db.items())),
+        "failures": dict(failures.most_common()),
+    }
+
+
+def save_run(
+    results: list[QuestionResult],
+    runs_dir: Path,
+    split: str,
+    info: dict | None = None,
+    now: datetime | None = None,
+) -> Path:
+    """Write runs/<date_time>_<split>/results.json and return the run folder."""
+    now = now or datetime.now()
+    run_dir = Path(runs_dir) / f"{now:%Y-%m-%d_%H%M%S}_{split}"
+    suffix = 1
+    while run_dir.exists():  # two runs in the same second: keep both
+        suffix += 1
+        run_dir = Path(runs_dir) / f"{now:%Y-%m-%d_%H%M%S}_{split}_{suffix}"
+    run_dir.mkdir(parents=True)
+    payload = {
+        "created": now.isoformat(timespec="seconds"),
+        "split": split,
+        **(info or {}),
+        "summary": summarize(results),
+        "results": [asdict(r) for r in results],
+    }
+    (run_dir / "results.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return run_dir
+
+
+def format_summary(summary: dict) -> str:
+    """The summary as a few readable lines."""
+    lines = [
+        f"score: {summary['passed']}/{summary['total']} ({summary['score']:.0%})",
+        "",
+        "per database:",
+    ]
+    for db_id, row in summary["by_db"].items():
+        lines.append(f"  {db_id:<26} {row['passed']:>3}/{row['total']}")
+    if summary["failures"]:
+        lines += ["", "why answers failed:"]
+        for status, n in summary["failures"].items():
+            lines.append(f"  {status:<12} {n}")
+    return "\n".join(lines)
