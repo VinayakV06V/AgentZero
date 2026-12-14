@@ -6,6 +6,7 @@
 - Every run is saved to `runs/<date_time>_test/results.json` (question, agent SQL, grade, time),
   so later runs with lessons can be compared against this baseline.
 - `--split train` runs the 70 training questions instead; `--limit N` does a quick check.
+- Baseline on the local model (qwen2.5-coder:7b): 27/30 (90%). Failures: 2 wrong rows, 1 SQL error.
 
 ## 2026-12-14: grader
 - `grade(agent_sql, correct_sql, db)` runs both queries and compares the result rows, so a

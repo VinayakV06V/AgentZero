@@ -7,7 +7,22 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: baseline SQL agent, grader and eval runner work (no learning yet). Next: baseline score on the real model, then reflection. See the [roadmap](docs/ROADMAP.md).
+> Status: baseline SQL agent, grader and eval runner work (no learning yet). Next: reflection (turn failures into lessons). See the [roadmap](docs/ROADMAP.md).
+
+## Baseline score
+
+Before any learning, on the 30 test questions (local model qwen2.5-coder:7b via Ollama, 2026-12-14):
+
+| Database | Correct |
+| --- | --- |
+| car_1 | 4/6 |
+| concert_singer | 6/6 |
+| employee_hire_evaluation | 6/6 |
+| orchestra | 6/6 |
+| pets_1 | 5/6 |
+| **Total** | **27/30 (90%)** |
+
+Failures: 2 wrong rows, 1 SQL error. Reproduce with `python -m agentzero eval`.
 
 ## How it works
 
