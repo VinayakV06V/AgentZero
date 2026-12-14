@@ -88,6 +88,8 @@ def test_ask_with_example_shows_correct_sql(cli_env, capsys):
     out = capsys.readouterr().out
     assert "How many products are there?" in out
     assert "correct SQL: SELECT count(*) FROM product" in out
+    # fake model answers "SELECT 1"; the shop has 2 products, so the grader says FAIL
+    assert "result:      FAIL (wrong_rows)" in out
 
 
 def test_ask_unknown_db_is_a_clear_error(cli_env, capsys):

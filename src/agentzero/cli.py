@@ -76,7 +76,12 @@ def cmd_ask(question: str | None, db: str | None, example: str | None) -> int:
     print(f"question:    {question}")
     print(f"agent SQL:   {result.sql}")
     if gold:
+        from agentzero.grader import grade
+
         print(f"correct SQL: {gold}")
+        result_grade = grade(result.sql, gold, db_path)
+        verdict = "PASS" if result_grade.passed else f"FAIL ({result_grade.status})"
+        print(f"result:      {verdict}" + (f": {result_grade.detail}" if result_grade.detail else ""))
     source = "cache" if llm.usage.cache_hits else s.provider
     print(f"[{s.model} via {source}]")
     return 0
