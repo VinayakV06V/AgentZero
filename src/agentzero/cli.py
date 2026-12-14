@@ -21,6 +21,13 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("question", nargs="?", help="the question in plain English")
     ask.add_argument("--db", help="database id, e.g. concert_singer")
     ask.add_argument("--example", help="a Spider question id, e.g. concert_singer-0003")
+    ev = sub.add_parser("eval", help="run the agent on all test questions and show the score")
+    ev.add_argument(
+        "--split", choices=("test", "train"), default="test", help="which questions to use"
+    )
+    ev.add_argument("--limit", type=int, help="only the first N questions (quick check)")
+    ev.add_argument("--per-db", type=int, default=20, help="questions to use per database")
+    ev.add_argument("--seed", type=int, default=42, help="seed for the train/test split")
     sub.add_parser("doctor", help="check Python, data and AI provider setup, with fixes")
     llm = sub.add_parser("llm", help="send one prompt to the configured model and show the answer")
     llm.add_argument("prompt", help="the text to send")
@@ -84,6 +91,45 @@ def cmd_ask(question: str | None, db: str | None, example: str | None) -> int:
         print(f"result:      {verdict}" + (f": {result_grade.detail}" if result_grade.detail else ""))
     source = "cache" if llm.usage.cache_hits else s.provider
     print(f"[{s.model} via {source}]")
+    return 0
+
+
+def cmd_eval(split: str, limit: int | None, per_db: int, seed: int) -> int:
+    from agentzero.agent import SQLAgent
+    from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
+    from agentzero.evaluate import format_summary, run_eval, save_run, summarize
+    from agentzero.llm import LLMError, make_llm
+
+    s = load_settings()
+    try:
+        examples = load_examples(s.data_dir, DEFAULT_DB_IDS)
+    except FileNotFoundError:
+        print("error: no questions found. Run `python -m agentzero data` first.")
+        return 1
+    train, test = split_examples(examples, per_db=per_db, seed=seed)
+    chosen = test if split == "test" else train
+    if limit:
+        chosen = chosen[:limit]
+    try:
+        llm = make_llm(s)
+    except LLMError as err:
+        print(f"error: {err}")
+        return 1
+
+    print(f"running {len(chosen)} {split} question(s) with {s.model} via {s.provider}\n")
+
+    def show(i: int, r) -> None:
+        mark = "PASS" if r.passed else f"FAIL ({r.status})"
+        print(f"[{i:>3}/{len(chosen)}] {mark:<20} {r.id}  {r.seconds:.1f}s")
+
+    results = run_eval(SQLAgent(llm), chosen, on_result=show)
+    info = {"provider": s.provider, "model": s.model, "per_db": per_db, "seed": seed}
+    run_dir = save_run(results, s.runs_dir, split, info)
+    print()
+    print(format_summary(summarize(results)))
+    u = llm.usage
+    print(f"\nmodel calls: {u.calls} (+{u.cache_hits} from cache)")
+    print(f"saved: {run_dir / 'results.json'}")
     return 0
 
 
@@ -152,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_data(args.per_db, args.seed, args.check)
     if args.command == "ask":
         return cmd_ask(args.question, args.db, args.example)
+    if args.command == "eval":
+        return cmd_eval(args.split, args.limit, args.per_db, args.seed)
     if args.command == "doctor":
         return cmd_doctor()
     if args.command == "llm":
