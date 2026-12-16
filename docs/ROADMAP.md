@@ -19,8 +19,8 @@ test questions** it has never seen.
 | Status | Build | Done when |
 | --- | --- | --- |
 | Done | Eval runner: all test questions, results JSON in `runs/`, success rate | Baseline score in README |
-| Next | Reflection: each failure becomes one "when X, do Y" lesson | Lessons saved in the lessons table |
-| | Lesson retrieval: embed question, top 3 lessons into the prompt | A test shows the right lesson is picked |
+| Done | Reflection: each failure becomes one "when X, do Y" lesson | Lessons saved in the lessons table |
+| Next | Lesson retrieval: embed question, top 3 lessons into the prompt | A test shows the right lesson is picked |
 | | Learning loop: train round, add lessons, score on test, repeat | `python -m agentzero learn --rounds 5` logs a score per round |
 | | Lesson quality: keep only lessons that fix their source question; merge duplicates; count wins/losses | Dropped lessons show in logs |
 

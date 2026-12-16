@@ -58,6 +58,9 @@ python -m agentzero llm "Say hello in five words"   # checks your model setup
 python -m agentzero ask --example concert_singer-0000   # agent's SQL next to the correct SQL
 python -m agentzero ask "How many singers are older than 30?" --db concert_singer
 python -m agentzero eval   # all 60 test questions: score, per database, why answers failed
+python -m agentzero eval --split train   # the 140 training questions (lessons come from these)
+python -m agentzero reflect   # each training failure becomes one WHEN/DO lesson
+python -m agentzero lessons   # list what the agent has learned
 ```
 
 ### Choosing the AI model

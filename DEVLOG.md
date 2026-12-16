@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-16: reflection
+- New command `python -m agentzero reflect`: reads the newest training run, and for each failed
+  question asks the model for one general lesson, `WHEN <situation> DO <fix>`, given the question,
+  the table layout, its wrong SQL, the correct SQL and why it failed.
+- Lessons are saved in a `lessons` table (`data/lessons.db`); repeated lessons are skipped, and
+  questions that already gave a lesson are not reflected on again.
+- It refuses test runs: lessons may only come from training questions.
+- New command `python -m agentzero lessons` lists every lesson and the question it came from.
+
 ## 2026-12-16: harder databases
 - The first baseline was 27/30 (90%): too easy to show learning. Added 5 harder Spider databases
   (world_1, dog_kennels, student_transcripts_tracking, wta_1, flight_2) with more tables, joins,
