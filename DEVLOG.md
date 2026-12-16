@@ -1,5 +1,12 @@
 # Dev log
 
+## 2026-12-16: harder databases
+- The first baseline was 27/30 (90%): too easy to show learning. Added 5 harder Spider databases
+  (world_1, dog_kennels, student_transcripts_tracking, wta_1, flight_2) with more tables, joins,
+  grouping and nested queries. Now 10 databases, 200 questions, 140 train / 60 test.
+- Each database is now shuffled with its own seed, so adding a database never moves another
+  database's questions between train and test.
+
 ## 2026-12-14: eval runner
 - New command `python -m agentzero eval`: asks the agent all 30 test questions, grades each one
   and prints the score, the score per database and why the failed answers failed.

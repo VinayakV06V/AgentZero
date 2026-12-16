@@ -69,6 +69,23 @@ def test_split_is_repeatable_and_seed_changes_it(fake_spider, tmp_path):
     assert len(others) > 1
 
 
+def test_adding_a_database_keeps_other_splits(fake_spider, tmp_path):
+    examples = load_examples(setup_data(fake_spider, tmp_path), DBS)
+    shop_only = [e for e in examples if e.db_id == "shop"]
+    for seed in range(10):
+        alone = split_examples(shop_only, seed=seed)
+        together = split_examples(examples, seed=seed)
+        assert [e for e in together[1] if e.db_id == "shop"] == alone[1]
+
+
+def test_default_databases_are_ten_easy_and_hard():
+    from agentzero.data import DEFAULT_DB_IDS, EASY_DB_IDS, HARD_DB_IDS
+
+    assert len(DEFAULT_DB_IDS) == len(set(DEFAULT_DB_IDS)) == 10
+    assert DEFAULT_DB_IDS == EASY_DB_IDS + HARD_DB_IDS
+    assert "world_1" in HARD_DB_IDS
+
+
 def test_split_respects_per_db_limit(fake_spider, tmp_path):
     examples = load_examples(setup_data(fake_spider, tmp_path), DBS)
     train, test = split_examples(examples, per_db=2)

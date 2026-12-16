@@ -7,11 +7,12 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: baseline SQL agent, grader and eval runner work (no learning yet). Next: reflection (turn failures into lessons). See the [roadmap](docs/ROADMAP.md).
+> Status: baseline SQL agent, grader and eval runner work (no learning yet). Next: new baseline on all 10 databases, then reflection (turn failures into lessons). See the [roadmap](docs/ROADMAP.md).
 
 ## Baseline score
 
-Before any learning, on the 30 test questions (local model qwen2.5-coder:7b via Ollama, 2026-12-14):
+First baseline, on the 5 easy databases only (30 test questions, local model qwen2.5-coder:7b via Ollama, 2026-12-14).
+It was too high to leave room for learning, so 5 harder databases were added; the new baseline on all 10 is coming next.
 
 | Database | Correct |
 | --- | --- |
@@ -51,12 +52,12 @@ pip install -e ".[dev,anthropic]"   # or .[dev,openai]; Ollama needs no extra
 cp .env.example .env    # pick a provider and add its API key
 pytest
 python -m agentzero info
-python -m agentzero data   # downloads 5 small databases, prints the train/test split
+python -m agentzero data   # downloads 10 Spider databases, prints the train/test split
 python -m agentzero doctor   # checks Python, data and AI provider, tells you how to fix problems
 python -m agentzero llm "Say hello in five words"   # checks your model setup
 python -m agentzero ask --example concert_singer-0000   # agent's SQL next to the correct SQL
 python -m agentzero ask "How many singers are older than 30?" --db concert_singer
-python -m agentzero eval   # all 30 test questions: score, per database, why answers failed
+python -m agentzero eval   # all 60 test questions: score, per database, why answers failed
 ```
 
 ### Choosing the AI model
