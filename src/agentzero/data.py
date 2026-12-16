@@ -22,14 +22,25 @@ from pathlib import Path
 # Public mirror of Spider with one .sqlite file per database.
 SPIDER_BASE_URL = "https://huggingface.co/datasets/prem-research/spider/resolve/main"
 
-# Five small databases from the Spider dev set, on different topics.
-DEFAULT_DB_IDS = (
+# Ten databases from the Spider dev set, on different topics.
+# The first five are small and easy (the baseline model scored 27/30 on them alone);
+# the second five have more tables and need joins, grouping and nested queries,
+# so there is room for the agent to learn.
+EASY_DB_IDS = (
     "concert_singer",
     "pets_1",
     "car_1",
     "employee_hire_evaluation",
     "orchestra",
 )
+HARD_DB_IDS = (
+    "world_1",
+    "dog_kennels",
+    "student_transcripts_tracking",
+    "wta_1",
+    "flight_2",
+)
+DEFAULT_DB_IDS = EASY_DB_IDS + HARD_DB_IDS
 
 QUESTIONS_FILE = "validation.json"
 
@@ -114,16 +125,17 @@ def split_examples(
 
     The split is stratified (every database appears in both sets) and deterministic:
     the same seed always gives the same split, so scores are comparable between runs.
+    Each database is shuffled with its own seed, so adding a database never changes
+    which questions another database puts in train or test.
     """
     by_db: dict[str, list[Example]] = defaultdict(list)
     for ex in examples:
         by_db[ex.db_id].append(ex)
 
-    rng = random.Random(seed)
     train, test = [], []
     for db_id in sorted(by_db):
         group = sorted(by_db[db_id], key=lambda e: e.id)
-        rng.shuffle(group)
+        random.Random(f"{seed}-{db_id}").shuffle(group)
         group = group[:per_db]
         n_test = max(1, round(len(group) * test_fraction)) if len(group) > 1 else 0
         test.extend(group[:n_test])

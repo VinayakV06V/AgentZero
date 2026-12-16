@@ -8,7 +8,7 @@ test questions** it has never seen.
 | Status | Build | Done when |
 | --- | --- | --- |
 | Done | Project scaffold: package, pytest, ruff, GitHub Actions CI, README | CI passes |
-| Done | Data loader: Spider slice, 100 questions split into train (70) / test (30) | A test loads one question, its schema and correct SQL |
+| Done | Data loader: Spider slice, 10 databases (5 easy, 5 hard), 200 questions split into train (140) / test (60) | A test loads one question, its schema and correct SQL |
 | Done | LLM wrapper: `ask(prompt)`, provider and model from `.env`, disk cache | Same prompt twice = one API call |
 | Done | Setup checker: `python -m agentzero doctor` | Every problem is shown with its fix |
 | Done | Baseline agent: question + schema in, SQL out | `python -m agentzero ask "..."` prints SQL |
