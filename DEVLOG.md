@@ -6,6 +6,7 @@
   grouping and nested queries. Now 10 databases, 200 questions, 140 train / 60 test.
 - Each database is now shuffled with its own seed, so adding a database never moves another
   database's questions between train and test.
+- New baseline on all 60 test questions: 42/60 (70%). Easy 25/30, hard 17/30; world_1 is the weakest (2/6).
 
 ## 2026-12-14: eval runner
 - New command `python -m agentzero eval`: asks the agent all 30 test questions, grades each one
