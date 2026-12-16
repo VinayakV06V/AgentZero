@@ -26,7 +26,7 @@ def test_store_saves_and_lists_lessons(tmp_path):
     assert len(store) == 1
     (saved,) = store.all()
     assert saved.id == 1
-    assert saved.as_text() == "WHEN the question says 'different' DO use distinct"
+    assert saved.as_text() == "WHEN the question says 'different' DO use DISTINCT"
     assert saved.source_id == "shop-0001"
     assert saved.created
 
@@ -78,6 +78,11 @@ def test_parse_lesson_accepts_common_formats(reply):
 )
 def test_parse_lesson_rejects_unusable_replies(reply):
     assert parse_lesson(reply) is None
+
+
+def test_parse_drops_repeated_labels_and_keeps_sql_case():
+    when, do = parse_lesson("WHEN: When a query groups rows\nDO: Use HAVING for COUNT(*) filters")
+    assert (when, do) == ("a query groups rows", "use HAVING for COUNT(*) filters")
 
 
 def test_parse_does_not_mistake_dont_for_do():

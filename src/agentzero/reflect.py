@@ -61,6 +61,13 @@ _ONE_LINE = re.compile(r"\bwhen\b:?(.+?)\bdo\b:?(.+)$", re.IGNORECASE | re.MULTI
 MAX_PART_WORDS = 40
 
 
+def _clean(part: str) -> str:
+    text = part.strip().strip("*`\"' ,").rstrip(".").strip()
+    # the model sometimes repeats the label: "WHEN: when a query ..." -> "a query ..."
+    text = re.sub(r"^(when|do)\b\s*:?\s*", "", text, flags=re.IGNORECASE)
+    return text[:1].lower() + text[1:] if text[:2].istitle() else text
+
+
 def parse_lesson(reply: str) -> tuple[str, str] | None:
     """Pull (when, do) out of the model's reply, or None if it didn't follow the format."""
     when, do = _WHEN.search(reply), _DO.search(reply)
@@ -71,7 +78,7 @@ def parse_lesson(reply: str) -> tuple[str, str] | None:
         if not one:
             return None
         raw = (one.group(1), one.group(2))
-    parts = tuple(p.strip().strip("*`\"' ,").rstrip(".").strip() for p in raw)
+    parts = tuple(_clean(p) for p in raw)
     if not all(parts) or any(len(p.split()) > MAX_PART_WORDS for p in parts):
         return None
     return parts

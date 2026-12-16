@@ -65,12 +65,20 @@ class LessonStore:
             con.close()
 
     def add(self, lesson: Lesson) -> bool:
-        """Save a lesson. Returns False (and saves nothing) if the same lesson already exists."""
-        when, do = _key(lesson.when), _key(lesson.do)
-        if not when or not do:
+        """Save a lesson. Returns False (and saves nothing) if the same lesson already exists.
+
+        The text is stored as written (SQL keywords keep their case); "the same" ignores
+        case, spacing and a final dot.
+        """
+        when, do = lesson.when.strip(), lesson.do.strip()
+        if not _key(when) or not _key(do):
             return False
+        key = (_key(when), _key(do))
         created = lesson.created or datetime.now().isoformat(timespec="seconds")
         with self._connect() as con:
+            existing = con.execute("SELECT when_text, do_text FROM lessons").fetchall()
+            if any((_key(w), _key(d)) == key for w, d in existing):
+                return False
             cur = con.execute(
                 "INSERT OR IGNORE INTO lessons "
                 "(when_text, do_text, source_id, db_id, failure, created) VALUES (?, ?, ?, ?, ?, ?)",
