@@ -7,23 +7,32 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: baseline SQL agent, grader and eval runner work (no learning yet). Next: new baseline on all 10 databases, then reflection (turn failures into lessons). See the [roadmap](docs/ROADMAP.md).
+> Status: baseline SQL agent, grader and eval runner work (no learning yet). Baseline: 42/60 (70%). Next: reflection (turn failures into lessons). See the [roadmap](docs/ROADMAP.md).
 
 ## Baseline score
 
-First baseline, on the 5 easy databases only (30 test questions, local model qwen2.5-coder:7b via Ollama, 2026-12-14).
-It was too high to leave room for learning, so 5 harder databases were added; the new baseline on all 10 is coming next.
+Before any learning: **42/60 (70%)** on the 60 test questions (10 databases, local model
+qwen2.5-coder:7b via Ollama, 2026-12-16). This is the starting point of the learning curve.
 
-| Database | Correct |
-| --- | --- |
-| car_1 | 4/6 |
-| concert_singer | 6/6 |
-| employee_hire_evaluation | 6/6 |
-| orchestra | 6/6 |
-| pets_1 | 5/6 |
-| **Total** | **27/30 (90%)** |
+| Database | Level | Correct |
+| --- | --- | --- |
+| concert_singer | easy | 6/6 |
+| orchestra | easy | 6/6 |
+| pets_1 | easy | 5/6 |
+| car_1 | easy | 4/6 |
+| employee_hire_evaluation | easy | 4/6 |
+| flight_2 | hard | 5/6 |
+| wta_1 | hard | 4/6 |
+| dog_kennels | hard | 3/6 |
+| student_transcripts_tracking | hard | 3/6 |
+| world_1 | hard | 2/6 |
+| **Total** | | **42/60 (70%)** |
 
-Failures: 2 wrong rows, 1 SQL error. Reproduce with `python -m agentzero eval`.
+Easy databases 25/30 (83%), hard databases 17/30 (57%). Failures: 16 wrong rows, 2 SQL errors.
+Reproduce with `python -m agentzero eval`.
+
+(A first run on the 5 easy databases alone scored 27/30. That left too little room to learn,
+so the 5 hard databases were added.)
 
 ## How it works
 
