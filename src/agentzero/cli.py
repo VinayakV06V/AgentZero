@@ -1,6 +1,7 @@
 """AgentZero command line."""
 
 import argparse
+from pathlib import Path
 
 from agentzero import __version__
 from agentzero.config import load_settings
@@ -28,6 +29,10 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--limit", type=int, help="only the first N questions (quick check)")
     ev.add_argument("--per-db", type=int, default=20, help="questions to use per database")
     ev.add_argument("--seed", type=int, default=42, help="seed for the train/test split")
+    rf = sub.add_parser("reflect", help="turn failed training questions into lessons")
+    rf.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
+    ls = sub.add_parser("lessons", help="list the lessons the agent has learned")
+    ls.add_argument("--clear", action="store_true", help="delete all lessons and start over")
     sub.add_parser("doctor", help="check Python, data and AI provider setup, with fixes")
     llm = sub.add_parser("llm", help="send one prompt to the configured model and show the answer")
     llm.add_argument("prompt", help="the text to send")
@@ -133,6 +138,78 @@ def cmd_eval(split: str, limit: int | None, per_db: int, seed: int) -> int:
     return 0
 
 
+def lessons_path(s) -> Path:
+    return s.data_dir / "lessons.db"
+
+
+def cmd_reflect(run: str | None) -> int:
+    from agentzero.data import db_file
+    from agentzero.evaluate import latest_run, load_run
+    from agentzero.lessons import LessonStore
+    from agentzero.llm import LLMError, make_llm
+    from agentzero.reflect import reflect_on
+
+    s = load_settings()
+    path = Path(run) if run else latest_run(s.runs_dir, "train")
+    if path is None or not path.exists():
+        print("error: no training run found. Run `python -m agentzero eval --split train` first.")
+        return 1
+    split, results = load_run(path)
+    if split != "train":
+        print(f"error: {path} is a '{split}' run. Lessons may only come from training questions.")
+        return 1
+    try:
+        llm = make_llm(s)
+    except LLMError as err:
+        print(f"error: {err}")
+        return 1
+
+    store = LessonStore(lessons_path(s))
+    done = store.sources()
+    failed = [r for r in results if not r.passed and r.id not in done]
+    skipped = sum(1 for r in results if not r.passed and r.id in done)
+    print(f"run: {path}")
+    print(f"{len(failed)} failed training question(s) to reflect on", end="")
+    print(f" ({skipped} already have a lesson)" if skipped else "")
+    print()
+
+    added = duplicates = unusable = 0
+    for i, r in enumerate(failed, start=1):
+        ref = reflect_on(llm, r, db_file(s.data_dir, r.db_id))
+        if ref.lesson is None:
+            unusable += 1
+            print(f"[{i:>3}/{len(failed)}] {r.id}: no lesson ({ref.reason})")
+        elif store.add(ref.lesson):
+            added += 1
+            print(f"[{i:>3}/{len(failed)}] {r.id}: {ref.lesson.as_text()}")
+        else:
+            duplicates += 1
+            print(f"[{i:>3}/{len(failed)}] {r.id}: same lesson as one we already have")
+    print(f"\nnew lessons: {added}   duplicates: {duplicates}   unusable replies: {unusable}")
+    print(f"lessons in total: {len(store)}  ({lessons_path(s)})")
+    return 0
+
+
+def cmd_lessons(clear: bool) -> int:
+    from agentzero.lessons import LessonStore
+
+    s = load_settings()
+    store = LessonStore(lessons_path(s))
+    if clear:
+        print(f"deleted {store.clear()} lesson(s)")
+        return 0
+    lessons = store.all()
+    if not lessons:
+        print("no lessons yet. Run `eval --split train`, then `reflect`.")
+        return 0
+    for les in lessons:
+        print(f"#{les.id:<3} WHEN {les.when}")
+        print(f"     DO   {les.do}")
+        print(f"     from {les.source_id} ({les.failure})\n")
+    print(f"{len(lessons)} lesson(s)")
+    return 0
+
+
 def cmd_doctor() -> int:
     from agentzero.doctor import report, run_checks
 
@@ -200,6 +277,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ask(args.question, args.db, args.example)
     if args.command == "eval":
         return cmd_eval(args.split, args.limit, args.per_db, args.seed)
+    if args.command == "reflect":
+        return cmd_reflect(args.run)
+    if args.command == "lessons":
+        return cmd_lessons(args.clear)
     if args.command == "doctor":
         return cmd_doctor()
     if args.command == "llm":

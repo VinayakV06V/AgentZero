@@ -135,3 +135,15 @@ def format_summary(summary: dict) -> str:
         for status, n in summary["failures"].items():
             lines.append(f"  {status:<12} {n}")
     return "\n".join(lines)
+
+
+def load_run(path: Path) -> tuple[str, list[QuestionResult]]:
+    """Read a saved results.json: (split, results)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return data["split"], [QuestionResult(**r) for r in data["results"]]
+
+
+def latest_run(runs_dir: Path, split: str) -> Path | None:
+    """The newest results.json for a split, or None if there is none yet."""
+    runs = sorted(Path(runs_dir).glob(f"*_{split}*/results.json"))
+    return runs[-1] if runs else None
