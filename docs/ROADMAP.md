@@ -20,8 +20,8 @@ test questions** it has never seen.
 | --- | --- | --- |
 | Done | Eval runner: all test questions, results JSON in `runs/`, success rate | Baseline score in README |
 | Done | Reflection: each failure becomes one "when X, do Y" lesson | Lessons saved in the lessons table |
-| Next | Lesson retrieval: embed question, top 3 lessons into the prompt | A test shows the right lesson is picked |
-| | Learning loop: train round, add lessons, score on test, repeat | `python -m agentzero learn --rounds 5` logs a score per round |
+| Done | Lesson retrieval: BM25 keyword match on the WHEN part, top 3 lessons into the prompt | A test shows the right lesson is picked |
+| Next | Learning loop: train round, add lessons, score on test, repeat | `python -m agentzero learn --rounds 5` logs a score per round |
 | | Lesson quality: keep only lessons that fix their source question; merge duplicates; count wins/losses | Dropped lessons show in logs |
 
 ## Phase 3: make it visible

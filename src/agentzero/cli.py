@@ -22,6 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("question", nargs="?", help="the question in plain English")
     ask.add_argument("--db", help="database id, e.g. concert_singer")
     ask.add_argument("--example", help="a Spider question id, e.g. concert_singer-0003")
+    ask.add_argument("--lessons", action="store_true", help="show the agent its best 3 lessons")
     ev = sub.add_parser("eval", help="run the agent on all test questions and show the score")
     ev.add_argument(
         "--split", choices=("test", "train"), default="test", help="which questions to use"
@@ -29,6 +30,10 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--limit", type=int, help="only the first N questions (quick check)")
     ev.add_argument("--per-db", type=int, default=20, help="questions to use per database")
     ev.add_argument("--seed", type=int, default=42, help="seed for the train/test split")
+    ev.add_argument(
+        "--lessons", action="store_true", help="give each question its best lessons from reflect"
+    )
+    ev.add_argument("--top-k", type=int, default=3, help="lessons per question (with --lessons)")
     rf = sub.add_parser("reflect", help="turn failed training questions into lessons")
     rf.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
     ls = sub.add_parser("lessons", help="list the lessons the agent has learned")
@@ -57,7 +62,21 @@ def cmd_llm(prompt: str, no_cache: bool) -> int:
     return 0
 
 
-def cmd_ask(question: str | None, db: str | None, example: str | None) -> int:
+def load_retriever(s):
+    """The lesson retriever over data/lessons.db, or None (with a message) if there are none."""
+    from agentzero.lessons import LessonStore
+    from agentzero.retrieve import LessonRetriever
+
+    lessons = LessonStore(lessons_path(s)).all()
+    if not lessons:
+        print("error: no lessons yet. Run `eval --split train`, then `reflect`.")
+        return None
+    return LessonRetriever(lessons)
+
+
+def cmd_ask(
+    question: str | None, db: str | None, example: str | None, use_lessons: bool = False
+) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, db_file, load_examples
     from agentzero.llm import LLMError, make_llm
@@ -79,13 +98,23 @@ def cmd_ask(question: str | None, db: str | None, example: str | None) -> int:
         print(f"error: database '{db}' not found. Run `python -m agentzero data` first.")
         return 1
 
+    lessons = []
+    if use_lessons:
+        retriever = load_retriever(s)
+        if retriever is None:
+            return 1
+        lessons = [les.as_text() for les in retriever.top(question)]
     try:
         llm = make_llm(s)
-        result = SQLAgent(llm).answer(question, db_path)
+        result = SQLAgent(llm).answer(question, db_path, lessons)
     except LLMError as err:
         print(f"error: {err}")
         return 1
     print(f"question:    {question}")
+    if use_lessons:
+        print(f"lessons:     {len(lessons)} picked")
+        for text in lessons:
+            print(f"  - {text}")
     print(f"agent SQL:   {result.sql}")
     if gold:
         from agentzero.grader import grade
@@ -99,7 +128,14 @@ def cmd_ask(question: str | None, db: str | None, example: str | None) -> int:
     return 0
 
 
-def cmd_eval(split: str, limit: int | None, per_db: int, seed: int) -> int:
+def cmd_eval(
+    split: str,
+    limit: int | None,
+    per_db: int,
+    seed: int,
+    use_lessons: bool = False,
+    top_k: int = 3,
+) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
     from agentzero.evaluate import format_summary, run_eval, save_run, summarize
@@ -115,21 +151,36 @@ def cmd_eval(split: str, limit: int | None, per_db: int, seed: int) -> int:
     chosen = test if split == "test" else train
     if limit:
         chosen = chosen[:limit]
+    pick = None
+    n_lessons = 0
+    if use_lessons:
+        retriever = load_retriever(s)
+        if retriever is None:
+            return 1
+        n_lessons = len(retriever.lessons)
+
+        def pick(ex):
+            return [les.as_text() for les in retriever.top(ex.question, k=top_k)]
+
     try:
         llm = make_llm(s)
     except LLMError as err:
         print(f"error: {err}")
         return 1
 
-    print(f"running {len(chosen)} {split} question(s) with {s.model} via {s.provider}\n")
+    print(f"running {len(chosen)} {split} question(s) with {s.model} via {s.provider}")
+    if use_lessons:
+        print(f"with up to {top_k} of {n_lessons} lesson(s) per question")
+    print()
 
     def show(i: int, r) -> None:
         mark = "PASS" if r.passed else f"FAIL ({r.status})"
         print(f"[{i:>3}/{len(chosen)}] {mark:<20} {r.id}  {r.seconds:.1f}s")
 
-    results = run_eval(SQLAgent(llm), chosen, on_result=show)
-    info = {"provider": s.provider, "model": s.model, "per_db": per_db, "seed": seed}
-    run_dir = save_run(results, s.runs_dir, split, info)
+    results = run_eval(SQLAgent(llm), chosen, on_result=show, pick_lessons=pick)
+    info = {"provider": s.provider, "model": s.model, "per_db": per_db, "seed": seed,
+            "lessons": n_lessons, "top_k": top_k if use_lessons else 0}
+    run_dir = save_run(results, s.runs_dir, split, info, tag="lessons" if use_lessons else "")
     print()
     print(format_summary(summarize(results)))
     u = llm.usage
@@ -274,9 +325,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "data":
         return cmd_data(args.per_db, args.seed, args.check)
     if args.command == "ask":
-        return cmd_ask(args.question, args.db, args.example)
+        return cmd_ask(args.question, args.db, args.example, args.lessons)
     if args.command == "eval":
-        return cmd_eval(args.split, args.limit, args.per_db, args.seed)
+        return cmd_eval(
+            args.split, args.limit, args.per_db, args.seed, args.lessons, args.top_k
+        )
     if args.command == "reflect":
         return cmd_reflect(args.run)
     if args.command == "lessons":

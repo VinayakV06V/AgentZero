@@ -32,7 +32,10 @@ def build_prompt(question: str, schema: str, lessons: list[str] | None = None) -
     parts = [f"### Database schema\n{schema}"]
     if lessons:
         tips = "\n".join(f"- {lesson}" for lesson in lessons)
-        parts.append(f"### Lessons from earlier mistakes\n{tips}")
+        parts.append(
+            "### Lessons from earlier mistakes (follow one only if it fits this question)\n"
+            + tips
+        )
     parts.append(f"### Question\n{question}")
     parts.append("### SQL")
     return "\n\n".join(parts)
