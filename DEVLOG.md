@@ -1,5 +1,13 @@
 # Dev log
 
+## 2026-12-17: lesson retrieval
+- Before each question the agent now gets its 3 best-matching lessons. Matching uses BM25
+  (search-engine ranking) on the WHEN part, with a small stemmer and SQL synonyms
+  ("unique" finds "distinct", "youngest" finds "min"). No download, no model call.
+- `eval --lessons` (and `--top-k N`) runs the test with lessons; `ask --lessons` shows which were picked.
+- Each result in `results.json` records the lessons it was shown, so we can tell later which
+  lessons help and which hurt. The prompt tells the model to follow a lesson only if it fits.
+
 ## 2026-12-16: reflection
 - New command `python -m agentzero reflect`: reads the newest training run, and for each failed
   question asks the model for one general lesson, `WHEN <situation> DO <fix>`, given the question,

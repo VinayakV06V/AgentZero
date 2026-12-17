@@ -70,6 +70,8 @@ python -m agentzero eval   # all 60 test questions: score, per database, why ans
 python -m agentzero eval --split train   # the 140 training questions (lessons come from these)
 python -m agentzero reflect   # each training failure becomes one WHEN/DO lesson
 python -m agentzero lessons   # list what the agent has learned
+python -m agentzero eval --lessons   # test score when each question gets its best 3 lessons
+python -m agentzero ask --example world_1-0004 --lessons   # see which lessons were picked
 ```
 
 ### Choosing the AI model

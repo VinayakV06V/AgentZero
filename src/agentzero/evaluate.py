@@ -14,7 +14,7 @@ import json
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -37,6 +37,7 @@ class QuestionResult:
     status: str  # "pass", "wrong_rows", "sql_error", "timeout", "empty" or "llm_error"
     detail: str = ""
     seconds: float = 0.0
+    lessons_used: list[str] = field(default_factory=list)  # lessons shown in the prompt
 
     @property
     def passed(self) -> bool:
@@ -48,11 +49,17 @@ def run_eval(
     examples: list[Example],
     lessons: list[str] | None = None,
     on_result: Callable[[int, QuestionResult], None] | None = None,
+    pick_lessons: Callable[[Example], list[str]] | None = None,
 ) -> list[QuestionResult]:
-    """Ask the agent every question and grade each answer. `on_result` is called after each one."""
+    """Ask the agent every question and grade each answer. `on_result` is called after each one.
+
+    `lessons` are shown with every question; `pick_lessons` chooses them per question instead.
+    """
     results = []
     for i, ex in enumerate(examples, start=1):
         start = time.perf_counter()
+        if pick_lessons:
+            lessons = pick_lessons(ex)
         try:
             answer = agent.answer(ex.question, ex.db_path, lessons)
             sql = answer.sql
@@ -69,6 +76,7 @@ def run_eval(
             status=status,
             detail=detail,
             seconds=round(time.perf_counter() - start, 2),
+            lessons_used=list(lessons or []),
         )
         results.append(result)
         if on_result:
@@ -101,14 +109,16 @@ def save_run(
     split: str,
     info: dict | None = None,
     now: datetime | None = None,
+    tag: str = "",
 ) -> Path:
-    """Write runs/<date_time>_<split>/results.json and return the run folder."""
+    """Write runs/<date_time>_<split>[_<tag>]/results.json and return the run folder."""
     now = now or datetime.now()
-    run_dir = Path(runs_dir) / f"{now:%Y-%m-%d_%H%M%S}_{split}"
+    name = f"{now:%Y-%m-%d_%H%M%S}_{split}" + (f"_{tag}" if tag else "")
+    run_dir = Path(runs_dir) / name
     suffix = 1
     while run_dir.exists():  # two runs in the same second: keep both
         suffix += 1
-        run_dir = Path(runs_dir) / f"{now:%Y-%m-%d_%H%M%S}_{split}_{suffix}"
+        run_dir = Path(runs_dir) / f"{name}_{suffix}"
     run_dir.mkdir(parents=True)
     payload = {
         "created": now.isoformat(timespec="seconds"),
