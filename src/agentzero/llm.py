@@ -18,7 +18,7 @@ from typing import Protocol
 
 # Bump this if the cache format or the way prompts are sent changes,
 # so old cached answers are not reused by mistake.
-CACHE_VERSION = 1
+CACHE_VERSION = 2  # 2: Ollama answers are now repeatable (temperature 0)
 
 
 class LLMError(RuntimeError):
@@ -140,7 +140,9 @@ class OllamaProvider:
                 "model": model,
                 "messages": messages,
                 "stream": False,
-                "options": {"num_predict": max_tokens},
+                # temperature 0 + fixed seed: the same prompt gives the same answer,
+                # so a score change between runs comes from lessons, not from luck
+                "options": {"num_predict": max_tokens, "temperature": 0, "seed": 42},
             }
         ).encode()
         req = urllib.request.Request(

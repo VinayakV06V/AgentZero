@@ -36,6 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--top-k", type=int, default=3, help="lessons per question (with --lessons)")
     rf = sub.add_parser("reflect", help="turn failed training questions into lessons")
     rf.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
+    vf = sub.add_parser("verify", help="keep only lessons that fix the question they came from")
+    vf.add_argument("--again", action="store_true", help="re-check lessons already checked")
     ls = sub.add_parser("lessons", help="list the lessons the agent has learned")
     ls.add_argument("--clear", action="store_true", help="delete all lessons and start over")
     sub.add_parser("doctor", help="check Python, data and AI provider setup, with fixes")
@@ -64,12 +66,16 @@ def cmd_llm(prompt: str, no_cache: bool) -> int:
 
 def load_retriever(s):
     """The lesson retriever over data/lessons.db, or None (with a message) if there are none."""
-    from agentzero.lessons import LessonStore
+    from agentzero.lessons import VERIFIED, LessonStore
     from agentzero.retrieve import LessonRetriever
 
-    lessons = LessonStore(lessons_path(s)).all()
+    store = LessonStore(lessons_path(s))
+    lessons = store.all(VERIFIED)
     if not lessons:
-        print("error: no lessons yet. Run `eval --split train`, then `reflect`.")
+        if len(store):
+            print("error: no verified lessons yet. Run `python -m agentzero verify` first.")
+        else:
+            print("error: no lessons yet. Run `eval --split train`, then `reflect`.")
         return None
     return LessonRetriever(lessons)
 
@@ -241,6 +247,43 @@ def cmd_reflect(run: str | None) -> int:
     return 0
 
 
+def cmd_verify(again: bool) -> int:
+    from agentzero.agent import SQLAgent
+    from agentzero.data import DEFAULT_DB_IDS, load_examples
+    from agentzero.lessons import NEW, VERIFIED, LessonStore
+    from agentzero.llm import LLMError, make_llm
+    from agentzero.verify import check_lesson
+
+    s = load_settings()
+    store = LessonStore(lessons_path(s))
+    todo = store.all() if again else store.all(NEW)
+    if not todo:
+        print("nothing to check: no new lessons. (`--again` re-checks all of them)")
+        return 0
+    examples = {e.id: e for e in load_examples(s.data_dir, DEFAULT_DB_IDS)}
+    try:
+        agent = SQLAgent(make_llm(s))
+    except LLMError as err:
+        print(f"error: {err}")
+        return 1
+
+    print(f"checking {len(todo)} lesson(s): each one is tried on the question it came from\n")
+    for i, lesson in enumerate(todo, start=1):
+        example = examples.get(lesson.source_id)
+        if example is None:
+            print(f"[{i:>3}/{len(todo)}] #{lesson.id}: source question {lesson.source_id} not found")
+            continue
+        check = check_lesson(agent, lesson, example)
+        store.set_status(lesson.id, check.status)
+        mark = "KEEP" if check.status == VERIFIED else "DROP"
+        why = f"  ({check.detail})" if check.detail else ""
+        print(f"[{i:>3}/{len(todo)}] {mark}  #{lesson.id} {lesson.as_text()}{why}")
+    c = store.counts()
+    print(f"\nverified: {c['verified']}   rejected: {c['rejected']}   not checked: {c['new']}")
+    print("only verified lessons are used by `eval --lessons` and `ask --lessons`")
+    return 0
+
+
 def cmd_lessons(clear: bool) -> int:
     from agentzero.lessons import LessonStore
 
@@ -256,8 +299,10 @@ def cmd_lessons(clear: bool) -> int:
     for les in lessons:
         print(f"#{les.id:<3} WHEN {les.when}")
         print(f"     DO   {les.do}")
-        print(f"     from {les.source_id} ({les.failure})\n")
-    print(f"{len(lessons)} lesson(s)")
+        print(f"     from {les.source_id} ({les.failure})   status: {les.status}\n")
+    c = store.counts()
+    print(f"{len(lessons)} lesson(s): {c['verified']} verified, {c['rejected']} rejected, "
+          f"{c['new']} not checked yet")
     return 0
 
 
@@ -332,6 +377,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "reflect":
         return cmd_reflect(args.run)
+    if args.command == "verify":
+        return cmd_verify(args.again)
     if args.command == "lessons":
         return cmd_lessons(args.clear)
     if args.command == "doctor":
