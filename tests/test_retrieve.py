@@ -107,10 +107,18 @@ def test_eval_with_lessons_needs_lessons(cli_env, capsys):
     assert "no lessons yet" in capsys.readouterr().out
 
 
+def test_eval_with_lessons_uses_only_verified_ones(cli_env, capsys):
+    LessonStore(cli_env / "lessons.db").add(_lessons()[0])  # status: new
+    assert main(["eval", "--lessons"]) == 1
+    assert "Run `python -m agentzero verify` first" in capsys.readouterr().out
+
+
 def test_eval_and_ask_with_lessons(cli_env, tmp_path, capsys):
     store = LessonStore(cli_env / "lessons.db")
     for les in _lessons(["the question asks how many things", "the question asks for names"]):
         store.add(les)
+    for les in store.all():
+        store.set_status(les.id, "verified")
 
     assert main(["eval", "--lessons", "--top-k", "1"]) == 0
     out = capsys.readouterr().out

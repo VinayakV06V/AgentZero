@@ -21,8 +21,9 @@ test questions** it has never seen.
 | Done | Eval runner: all test questions, results JSON in `runs/`, success rate | Baseline score in README |
 | Done | Reflection: each failure becomes one "when X, do Y" lesson | Lessons saved in the lessons table |
 | Done | Lesson retrieval: BM25 keyword match on the WHEN part, top 3 lessons into the prompt | A test shows the right lesson is picked |
+| Done | Lesson quality: keep only lessons that fix their source question (`verify`); repeatable model answers (temperature 0) | Rejected lessons show in `lessons` |
 | Next | Learning loop: train round, add lessons, score on test, repeat | `python -m agentzero learn --rounds 5` logs a score per round |
-| | Lesson quality: keep only lessons that fix their source question; merge duplicates; count wins/losses | Dropped lessons show in logs |
+| | Lesson stats: count wins/losses per lesson on later runs, retire lessons that hurt | Each lesson shows its wins and losses |
 
 ## Phase 3: make it visible
 

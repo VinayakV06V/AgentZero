@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-17: lesson quality control
+- New command `python -m agentzero verify`: each new lesson is tried on the training question it
+  came from, with only that lesson in the prompt. If the agent now gets it right the lesson is
+  `verified`, otherwise `rejected`. Only verified lessons are used on new questions.
+- `lessons` shows each lesson's status; old `lessons.db` files get the new column automatically.
+- Ollama answers are now repeatable (temperature 0, fixed seed), so a score change between runs
+  comes from the lessons and not from random sampling. Cached answers from before are not reused.
+- Unfiltered lessons gave 43/60 (72%) vs 42/60 without, under random sampling.
+
 ## 2026-12-17: lesson retrieval
 - Before each question the agent now gets its 3 best-matching lessons. Matching uses BM25
   (search-engine ranking) on the WHEN part, with a small stemmer and SQL synonyms

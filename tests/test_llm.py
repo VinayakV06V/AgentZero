@@ -163,6 +163,7 @@ def test_ollama_provider_against_a_local_test_server():
         server.shutdown()
     assert (out.text, out.input_tokens, out.output_tokens) == ("SELECT 3", 5, 2)
     assert received["stream"] is False and received["options"]["num_predict"] == 64
+    assert received["options"]["temperature"] == 0  # repeatable answers
 
 
 def test_ollama_not_running_is_a_clear_error():
