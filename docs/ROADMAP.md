@@ -22,6 +22,7 @@ test questions** it has never seen.
 | Done | Reflection: each failure becomes one "when X, do Y" lesson | Lessons saved in the lessons table |
 | Done | Lesson retrieval: BM25 keyword match on the WHEN part, top 3 lessons into the prompt | A test shows the right lesson is picked |
 | Done | Lesson quality: keep only lessons that fix their source question (`verify`); repeatable model answers (temperature 0) | Rejected lessons show in `lessons` |
+| Done | Experience memory: practised training questions + correct SQL; 3 most similar shown as worked examples (`remember`, `eval --examples`) | Test questions never enter memory |
 | Next | Learning loop: train round, add lessons, score on test, repeat | `python -m agentzero learn --rounds 5` logs a score per round |
 | | Lesson stats: count wins/losses per lesson on later runs, retire lessons that hurt | Each lesson shows its wins and losses |
 

@@ -23,6 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("--db", help="database id, e.g. concert_singer")
     ask.add_argument("--example", help="a Spider question id, e.g. concert_singer-0003")
     ask.add_argument("--lessons", action="store_true", help="show the agent its best 3 lessons")
+    ask.add_argument(
+        "--examples", action="store_true", help="show the agent 3 similar solved questions"
+    )
     ev = sub.add_parser("eval", help="run the agent on all test questions and show the score")
     ev.add_argument(
         "--split", choices=("test", "train"), default="test", help="which questions to use"
@@ -33,11 +36,18 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument(
         "--lessons", action="store_true", help="give each question its best lessons from reflect"
     )
-    ev.add_argument("--top-k", type=int, default=3, help="lessons per question (with --lessons)")
+    ev.add_argument(
+        "--examples", action="store_true", help="show each question similar solved ones from memory"
+    )
+    ev.add_argument("--top-k", type=int, default=3, help="lessons/examples per question")
     rf = sub.add_parser("reflect", help="turn failed training questions into lessons")
     rf.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
     vf = sub.add_parser("verify", help="keep only lessons that fix the question they came from")
     vf.add_argument("--again", action="store_true", help="re-check lessons already checked")
+    rm = sub.add_parser("remember", help="add a training run to the experience memory")
+    rm.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
+    mem = sub.add_parser("memory", help="show what is in the experience memory")
+    mem.add_argument("--clear", action="store_true", help="forget everything")
     ls = sub.add_parser("lessons", help="list the lessons the agent has learned")
     ls.add_argument("--clear", action="store_true", help="delete all lessons and start over")
     sub.add_parser("doctor", help="check Python, data and AI provider setup, with fixes")
@@ -80,8 +90,27 @@ def load_retriever(s):
     return LessonRetriever(lessons)
 
 
+def memory_path(s) -> Path:
+    return s.data_dir / "memory.db"
+
+
+def load_examples_retriever(s):
+    """The worked-example retriever over data/memory.db, or None (with a message) if empty."""
+    from agentzero.memory import ExampleRetriever, ExperienceStore
+
+    experiences = ExperienceStore(memory_path(s)).all()
+    if not experiences:
+        print("error: the memory is empty. Run `eval --split train`, then `remember`.")
+        return None
+    return ExampleRetriever(experiences)
+
+
 def cmd_ask(
-    question: str | None, db: str | None, example: str | None, use_lessons: bool = False
+    question: str | None,
+    db: str | None,
+    example: str | None,
+    use_lessons: bool = False,
+    use_examples: bool = False,
 ) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, db_file, load_examples
@@ -110,9 +139,16 @@ def cmd_ask(
         if retriever is None:
             return 1
         lessons = [les.as_text() for les in retriever.top(question)]
+    shown = []
+    if use_examples:
+        ex_retriever = load_examples_retriever(s)
+        if ex_retriever is None:
+            return 1
+        shown = ex_retriever.top(question, db, exclude=example or "")
     try:
         llm = make_llm(s)
-        result = SQLAgent(llm).answer(question, db_path, lessons)
+        pairs = [(e.question, e.gold_sql) for e in shown] or None
+        result = SQLAgent(llm).answer(question, db_path, lessons, pairs)
     except LLMError as err:
         print(f"error: {err}")
         return 1
@@ -121,6 +157,10 @@ def cmd_ask(
         print(f"lessons:     {len(lessons)} picked")
         for text in lessons:
             print(f"  - {text}")
+    if use_examples:
+        print(f"examples:    {len(shown)} similar solved question(s)")
+        for e in shown:
+            print(f"  - [{e.id}] {e.question}")
     print(f"agent SQL:   {result.sql}")
     if gold:
         from agentzero.grader import grade
@@ -141,6 +181,7 @@ def cmd_eval(
     seed: int,
     use_lessons: bool = False,
     top_k: int = 3,
+    use_examples: bool = False,
 ) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
@@ -168,6 +209,17 @@ def cmd_eval(
         def pick(ex):
             return [les.as_text() for les in retriever.top(ex.question, k=top_k)]
 
+    pick_examples = None
+    n_memory = 0
+    if use_examples:
+        ex_retriever = load_examples_retriever(s)
+        if ex_retriever is None:
+            return 1
+        n_memory = len(ex_retriever.experiences)
+
+        def pick_examples(ex):
+            return ex_retriever.top(ex.question, ex.db_id, k=top_k, exclude=ex.id)
+
     try:
         llm = make_llm(s)
     except LLMError as err:
@@ -177,16 +229,22 @@ def cmd_eval(
     print(f"running {len(chosen)} {split} question(s) with {s.model} via {s.provider}")
     if use_lessons:
         print(f"with up to {top_k} of {n_lessons} lesson(s) per question")
+    if use_examples:
+        print(f"with up to {top_k} similar solved question(s) from {n_memory} in memory")
     print()
 
     def show(i: int, r) -> None:
         mark = "PASS" if r.passed else f"FAIL ({r.status})"
         print(f"[{i:>3}/{len(chosen)}] {mark:<20} {r.id}  {r.seconds:.1f}s")
 
-    results = run_eval(SQLAgent(llm), chosen, on_result=show, pick_lessons=pick)
+    results = run_eval(
+        SQLAgent(llm), chosen, on_result=show, pick_lessons=pick, pick_examples=pick_examples
+    )
     info = {"provider": s.provider, "model": s.model, "per_db": per_db, "seed": seed,
-            "lessons": n_lessons, "top_k": top_k if use_lessons else 0}
-    run_dir = save_run(results, s.runs_dir, split, info, tag="lessons" if use_lessons else "")
+            "lessons": n_lessons, "memory": n_memory,
+            "top_k": top_k if (use_lessons or use_examples) else 0}
+    tag = "_".join(t for t, on in (("lessons", use_lessons), ("examples", use_examples)) if on)
+    run_dir = save_run(results, s.runs_dir, split, info, tag=tag)
     print()
     print(format_summary(summarize(results)))
     u = llm.usage
@@ -284,6 +342,51 @@ def cmd_verify(again: bool) -> int:
     return 0
 
 
+def cmd_remember(run: str | None) -> int:
+    from agentzero.evaluate import latest_run, load_run
+    from agentzero.memory import ExperienceStore
+
+    s = load_settings()
+    path = Path(run) if run else latest_run(s.runs_dir, "train")
+    if path is None or not path.exists():
+        print("error: no training run found. Run `python -m agentzero eval --split train` first.")
+        return 1
+    split, results = load_run(path)
+    if split != "train":
+        print(f"error: {path} is a '{split}' run. Only training questions may be remembered.")
+        return 1
+    store = ExperienceStore(memory_path(s))
+    new = sum(store.remember(r) for r in results)
+    passed = sum(r.passed for r in results)
+    print(f"run: {path}")
+    print(f"remembered {len(results)} training question(s): {new} new, {len(results) - new} updated")
+    print(f"  {passed} the agent got right, {len(results) - passed} it got wrong (now with the fix)")
+    print(f"memory size: {len(store)}  ({memory_path(s)})")
+    return 0
+
+
+def cmd_memory(clear: bool) -> int:
+    from collections import Counter
+
+    from agentzero.memory import ExperienceStore
+
+    s = load_settings()
+    store = ExperienceStore(memory_path(s))
+    if clear:
+        print(f"forgot {store.clear()} question(s)")
+        return 0
+    items = store.all()
+    if not items:
+        print("the memory is empty. Run `eval --split train`, then `remember`.")
+        return 0
+    per_db = Counter(e.db_id for e in items)
+    wrong = Counter(e.db_id for e in items if not e.passed)
+    print(f"{len(items)} remembered training question(s)\n")
+    for db_id in sorted(per_db):
+        print(f"  {db_id:<30} {per_db[db_id]:>3}   ({wrong[db_id]} once wrong)")
+    return 0
+
+
 def cmd_lessons(clear: bool) -> int:
     from agentzero.lessons import LessonStore
 
@@ -338,7 +441,7 @@ def cmd_data(per_db: int, seed: int, check: bool = False) -> int:
     for db_id in DEFAULT_DB_IDS:
         n_tr = sum(e.db_id == db_id for e in train)
         n_te = sum(e.db_id == db_id for e in test)
-        print(f"  {db_id:<26} {n_tr:>3} train  {n_te:>3} test")
+        print(f"  {db_id:<30} {n_tr:>3} train  {n_te:>3} test")
     print("example question:", train[0].question)
     print("its correct SQL: ", train[0].gold_sql)
     if check:
@@ -370,15 +473,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "data":
         return cmd_data(args.per_db, args.seed, args.check)
     if args.command == "ask":
-        return cmd_ask(args.question, args.db, args.example, args.lessons)
+        return cmd_ask(args.question, args.db, args.example, args.lessons, args.examples)
     if args.command == "eval":
         return cmd_eval(
-            args.split, args.limit, args.per_db, args.seed, args.lessons, args.top_k
+            args.split, args.limit, args.per_db, args.seed, args.lessons, args.top_k,
+            args.examples,
         )
     if args.command == "reflect":
         return cmd_reflect(args.run)
     if args.command == "verify":
         return cmd_verify(args.again)
+    if args.command == "remember":
+        return cmd_remember(args.run)
+    if args.command == "memory":
+        return cmd_memory(args.clear)
     if args.command == "lessons":
         return cmd_lessons(args.clear)
     if args.command == "doctor":
