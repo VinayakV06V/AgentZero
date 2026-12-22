@@ -38,6 +38,7 @@ class QuestionResult:
     detail: str = ""
     seconds: float = 0.0
     lessons_used: list[str] = field(default_factory=list)  # lessons shown in the prompt
+    examples_used: list[str] = field(default_factory=list)  # ids of worked examples shown
 
     @property
     def passed(self) -> bool:
@@ -50,18 +51,25 @@ def run_eval(
     lessons: list[str] | None = None,
     on_result: Callable[[int, QuestionResult], None] | None = None,
     pick_lessons: Callable[[Example], list[str]] | None = None,
+    pick_examples: Callable[[Example], list] | None = None,
 ) -> list[QuestionResult]:
     """Ask the agent every question and grade each answer. `on_result` is called after each one.
 
     `lessons` are shown with every question; `pick_lessons` chooses them per question instead.
+    `pick_examples` chooses worked examples (objects with id, question, gold_sql) per question.
     """
     results = []
     for i, ex in enumerate(examples, start=1):
         start = time.perf_counter()
         if pick_lessons:
             lessons = pick_lessons(ex)
+        shown = pick_examples(ex) if pick_examples else []
         try:
-            answer = agent.answer(ex.question, ex.db_path, lessons)
+            if shown:
+                pairs = [(e.question, e.gold_sql) for e in shown]
+                answer = agent.answer(ex.question, ex.db_path, lessons, pairs)
+            else:
+                answer = agent.answer(ex.question, ex.db_path, lessons)
             sql = answer.sql
             g = grade(sql, ex.gold_sql, ex.db_path)
             status, detail = g.status, g.detail
@@ -77,6 +85,7 @@ def run_eval(
             detail=detail,
             seconds=round(time.perf_counter() - start, 2),
             lessons_used=list(lessons or []),
+            examples_used=[e.id for e in shown],
         )
         results.append(result)
         if on_result:
@@ -139,7 +148,7 @@ def format_summary(summary: dict) -> str:
         "per database:",
     ]
     for db_id, row in summary["by_db"].items():
-        lines.append(f"  {db_id:<26} {row['passed']:>3}/{row['total']}")
+        lines.append(f"  {db_id:<30} {row['passed']:>3}/{row['total']}")
     if summary["failures"]:
         lines += ["", "why answers failed:"]
         for status, n in summary["failures"].items():

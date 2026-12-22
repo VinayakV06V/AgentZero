@@ -1,5 +1,16 @@
 # Dev log
 
+## 2026-12-22: experience memory (worked examples)
+- WHEN/DO lessons didn't transfer: with 15 verified lessons the test score was 43/60 vs a fair
+  baseline of 44/60 (temperature 0). A small model learns more from worked examples than rules.
+- New command `python -m agentzero remember`: stores every practised training question with its
+  correct SQL, what the agent wrote and whether it was right, in `data/memory.db`. Running it
+  again on a new training run updates attempts. Test runs are refused.
+- `eval --examples` / `ask --examples`: each question is shown its 3 most similar remembered
+  questions (BM25 on the question, same database first) with their correct SQL.
+  A question is never shown its own answer. `results.json` records `examples_used`.
+- `python -m agentzero memory` shows what is remembered, per database.
+
 ## 2026-12-17: lesson quality control
 - New command `python -m agentzero verify`: each new lesson is tried on the training question it
   came from, with only that lesson in the prompt. If the agent now gets it right the lesson is

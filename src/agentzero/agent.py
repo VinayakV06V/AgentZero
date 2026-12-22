@@ -28,13 +28,25 @@ class AgentAnswer:
     raw: str  # the model's full reply
 
 
-def build_prompt(question: str, schema: str, lessons: list[str] | None = None) -> str:
+def build_prompt(
+    question: str,
+    schema: str,
+    lessons: list[str] | None = None,
+    examples: list[tuple[str, str]] | None = None,
+) -> str:
+    """The prompt: schema, optional lessons, optional worked examples (question, SQL), question."""
     parts = [f"### Database schema\n{schema}"]
     if lessons:
         tips = "\n".join(f"- {lesson}" for lesson in lessons)
         parts.append(
             "### Lessons from earlier mistakes (follow one only if it fits this question)\n"
             + tips
+        )
+    if examples:
+        shown = "\n\n".join(f"Question: {q}\nSQL: {sql}" for q, sql in examples)
+        parts.append(
+            "### Similar questions solved before (their SQL is correct; copy the pattern, "
+            "not the exact tables, unless the schema is the same)\n" + shown
         )
     parts.append(f"### Question\n{question}")
     parts.append("### SQL")
@@ -70,8 +82,12 @@ class SQLAgent:
         self.llm = llm
 
     def answer(
-        self, question: str, db_path: Path, lessons: list[str] | None = None
+        self,
+        question: str,
+        db_path: Path,
+        lessons: list[str] | None = None,
+        examples: list[tuple[str, str]] | None = None,
     ) -> AgentAnswer:
-        prompt = build_prompt(question, get_schema(db_path), lessons)
+        prompt = build_prompt(question, get_schema(db_path), lessons, examples)
         raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
         return AgentAnswer(sql=extract_sql(raw), prompt=prompt, raw=raw)

@@ -81,15 +81,14 @@ def tokenize(text: str) -> list[str]:
     return words
 
 
-class LessonRetriever:
-    """Ranks lessons for a question. Build once per run, then call `top` per question."""
+class BM25:
+    """BM25 ranking over a fixed list of short texts."""
 
     K1 = 1.5
     B = 0.75
 
-    def __init__(self, lessons: list[Lesson]):
-        self.lessons = list(lessons)
-        self.docs = [Counter(tokenize(les.when)) for les in self.lessons]
+    def __init__(self, texts: list[str]):
+        self.docs = [Counter(tokenize(t)) for t in texts]
         n = len(self.docs)
         self.avg_len = sum(sum(d.values()) for d in self.docs) / n if n else 0.0
         df = Counter(term for d in self.docs for term in d)
@@ -106,6 +105,14 @@ class LessonRetriever:
             norm = tf + self.K1 * (1 - self.B + self.B * length / (self.avg_len or 1))
             total += self.idf[term] * tf * (self.K1 + 1) / norm
         return total
+
+
+class LessonRetriever(BM25):
+    """Ranks lessons for a question. Build once per run, then call `top` per question."""
+
+    def __init__(self, lessons: list[Lesson]):
+        self.lessons = list(lessons)
+        super().__init__([les.when for les in self.lessons])
 
     def top(self, question: str, k: int = 3, min_score: float = 0.5) -> list[Lesson]:
         """The k best lessons for the question; fewer (or none) if nothing fits well."""

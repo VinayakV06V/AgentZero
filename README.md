@@ -73,6 +73,9 @@ python -m agentzero verify    # keep only lessons that fix the question they cam
 python -m agentzero lessons   # list what the agent has learned, with status
 python -m agentzero eval --lessons   # test score when each question gets its best 3 verified lessons
 python -m agentzero ask --example world_1-0004 --lessons   # see which lessons were picked
+python -m agentzero remember  # store practised training questions + correct SQL in memory
+python -m agentzero memory    # what is in the memory
+python -m agentzero eval --examples   # test score with 3 similar solved questions per question
 ```
 
 ### Choosing the AI model
