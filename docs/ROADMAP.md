@@ -30,7 +30,7 @@ test questions** it has never seen.
 
 | Status | Build | Done when |
 | --- | --- | --- |
-| | Learning curve: baseline vs. with memory per round | Curve in README |
+| Next | Learning curve: baseline vs. with memory per round | Curve in README |
 | | Dashboard: lessons with wins, losses, source; edit/delete | Shows real lessons |
 | | Question explorer: prompt, lessons used, SQL, pass/fail | Click a failure, see why |
 | | Experiments: 2 models, memory on vs. off | Results table in README |
