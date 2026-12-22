@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-22: learning loop
+- New command `python -m agentzero learn --rounds 4`: starts from an empty memory, tests (round 0),
+  then each round practises the next chunk of training questions (with what it has remembered so
+  far), remembers them and tests again. Memory size vs test score is the learning curve.
+- Saves `runs/<date_time>_learn/` with `curve.json`, one `round_N.json` per round and the run's own
+  `memory.db` (the main memory is not touched). Prints a text chart.
+- Test questions are only answered, never practised or remembered.
+- Worked examples on their own: 46/60 (77%) vs a fair baseline of 44/60.
+
 ## 2026-12-22: experience memory (worked examples)
 - WHEN/DO lessons didn't transfer: with 15 verified lessons the test score was 43/60 vs a fair
   baseline of 44/60 (temperature 0). A small model learns more from worked examples than rules.
