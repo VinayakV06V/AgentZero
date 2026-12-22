@@ -76,6 +76,7 @@ python -m agentzero ask --example world_1-0004 --lessons   # see which lessons w
 python -m agentzero remember  # store practised training questions + correct SQL in memory
 python -m agentzero memory    # what is in the memory
 python -m agentzero eval --examples   # test score with 3 similar solved questions per question
+python -m agentzero learn --rounds 4   # practise in rounds from an empty memory: the learning curve
 ```
 
 ### Choosing the AI model

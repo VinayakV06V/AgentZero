@@ -44,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
     rf.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
     vf = sub.add_parser("verify", help="keep only lessons that fix the question they came from")
     vf.add_argument("--again", action="store_true", help="re-check lessons already checked")
+    ln = sub.add_parser("learn", help="practise in rounds and draw the learning curve")
+    ln.add_argument("--rounds", type=int, default=4, help="practice rounds (after round 0)")
+    ln.add_argument("--top-k", type=int, default=3, help="worked examples per question")
+    ln.add_argument("--per-db", type=int, default=20, help="questions to use per database")
+    ln.add_argument("--seed", type=int, default=42, help="seed for the split and practice order")
     rm = sub.add_parser("remember", help="add a training run to the experience memory")
     rm.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
     mem = sub.add_parser("memory", help="show what is in the experience memory")
@@ -342,6 +347,69 @@ def cmd_verify(again: bool) -> int:
     return 0
 
 
+def cmd_learn(rounds: int, top_k: int, per_db: int, seed: int) -> int:
+    import json
+    from dataclasses import asdict
+    from datetime import datetime
+
+    from agentzero.agent import SQLAgent
+    from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
+    from agentzero.evaluate import summarize
+    from agentzero.llm import LLMError, make_llm
+    from agentzero.loop import chart, learn
+    from agentzero.memory import ExperienceStore
+
+    s = load_settings()
+    if rounds < 1:
+        print("error: --rounds must be 1 or more")
+        return 2
+    try:
+        examples = load_examples(s.data_dir, DEFAULT_DB_IDS)
+    except FileNotFoundError:
+        print("error: no questions found. Run `python -m agentzero data` first.")
+        return 1
+    train, test = split_examples(examples, per_db=per_db, seed=seed)
+    try:
+        llm = make_llm(s)
+    except LLMError as err:
+        print(f"error: {err}")
+        return 1
+
+    run_dir = s.runs_dir / f"{datetime.now():%Y-%m-%d_%H%M%S}_learn"
+    run_dir.mkdir(parents=True)
+    store = ExperienceStore(run_dir / "memory.db")  # a fresh memory, just for this run
+    calls = (rounds + 1) * len(test) + len(train)
+    print(f"learning loop: {rounds} round(s), {len(train)} training / {len(test)} test questions")
+    print(f"model: {s.model} via {s.provider}   about {calls} model calls (cached ones are free)")
+    print(f"saving to {run_dir}\n")
+
+    def on_step(phase, i, n, r):
+        mark = "PASS" if r.passed else "FAIL"
+        print(f"\r  {phase:<9} {i:>3}/{n}  last: {mark} {r.id:<40}", end="", flush=True)
+
+    def on_round(rnd, results):
+        print("\r" + " " * 70, end="\r")
+        practice = (f"practised {rnd.practised} ({rnd.practice_passed} right), "
+                    if rnd.practised else "")
+        print(f"round {rnd.round}: {practice}memory {rnd.memory} -> test {rnd.passed}/{rnd.total} "
+              f"({rnd.score:.0%})")
+        payload = {"round": rnd.round, "memory": rnd.memory, "summary": summarize(results),
+                   "results": [asdict(r) for r in results]}
+        (run_dir / f"round_{rnd.round}.json").write_text(json.dumps(payload, indent=2),
+                                                         encoding="utf-8")
+
+    curve = learn(SQLAgent(llm), train, test, store, rounds=rounds, top_k=top_k, seed=seed,
+                  on_round=on_round, on_step=on_step)
+    info = {"provider": s.provider, "model": s.model, "per_db": per_db, "seed": seed,
+            "rounds": rounds, "top_k": top_k, "curve": [r.as_dict() for r in curve]}
+    (run_dir / "curve.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+    print("\n" + chart(curve))
+    gain = curve[-1].passed - curve[0].passed
+    print(f"\nchange from round 0 to round {curve[-1].round}: {gain:+d} test question(s)")
+    print(f"saved: {run_dir / 'curve.json'}")
+    return 0
+
+
 def cmd_remember(run: str | None) -> int:
     from agentzero.evaluate import latest_run, load_run
     from agentzero.memory import ExperienceStore
@@ -483,6 +551,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_reflect(args.run)
     if args.command == "verify":
         return cmd_verify(args.again)
+    if args.command == "learn":
+        return cmd_learn(args.rounds, args.top_k, args.per_db, args.seed)
     if args.command == "remember":
         return cmd_remember(args.run)
     if args.command == "memory":
