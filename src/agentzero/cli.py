@@ -49,6 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
     ln.add_argument("--top-k", type=int, default=3, help="worked examples per question")
     ln.add_argument("--per-db", type=int, default=20, help="questions to use per database")
     ln.add_argument("--seed", type=int, default=42, help="seed for the split and practice order")
+    pl = sub.add_parser("plot", help="draw a learning curve as an SVG picture")
+    pl.add_argument("--run", help="a curve.json from `learn` (default: newest)")
+    pl.add_argument("--out", default="docs/learning-curve.svg", help="where to save the SVG")
     rm = sub.add_parser("remember", help="add a training run to the experience memory")
     rm.add_argument("--run", help="a results.json from `eval --split train` (default: newest)")
     mem = sub.add_parser("memory", help="show what is in the experience memory")
@@ -410,6 +413,33 @@ def cmd_learn(rounds: int, top_k: int, per_db: int, seed: int) -> int:
     return 0
 
 
+def latest_curve(runs_dir: Path) -> Path | None:
+    found = sorted(runs_dir.glob("*_learn/curve.json"))
+    return found[-1] if found else None
+
+
+def cmd_plot(run: str | None, out: str) -> int:
+    from agentzero.plot import curve_svg, curve_table, load_curve
+
+    s = load_settings()
+    path = Path(run) if run else latest_curve(s.runs_dir)
+    if path is None or not path.exists():
+        print("error: no learning curve found. Run `python -m agentzero learn` first.")
+        return 1
+    try:
+        info = load_curve(path)
+    except (ValueError, KeyError) as err:
+        print(f"error: {err}")
+        return 1
+    target = Path(out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(curve_svg(info), encoding="utf-8")
+    print(f"curve from {path}\n")
+    print(curve_table(info))
+    print(f"\nsaved: {target}")
+    return 0
+
+
 def cmd_remember(run: str | None) -> int:
     from agentzero.evaluate import latest_run, load_run
     from agentzero.memory import ExperienceStore
@@ -551,6 +581,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_reflect(args.run)
     if args.command == "verify":
         return cmd_verify(args.again)
+    if args.command == "plot":
+        return cmd_plot(args.run, args.out)
     if args.command == "learn":
         return cmd_learn(args.rounds, args.top_k, args.per_db, args.seed)
     if args.command == "remember":

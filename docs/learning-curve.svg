@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-labelledby="t d">
+<style>
+  .bg { fill: #ffffff; }
+  .title { fill: #191919; font: 600 17px sans-serif; }
+  .sub, .tick, .axis-name { fill: #666666; font: 13px sans-serif; }
+  .label { fill: #191919; font: 600 13px sans-serif; }
+  .note { fill: #666666; font: 12px sans-serif; }
+  .grid { stroke: #e5e5e5; stroke-width: 1; }
+  .axis { stroke: #b3b3b3; stroke-width: 1; }
+  .base { stroke: #8c8c8c; stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  .line { stroke: #257de0; stroke-width: 2; fill: none; }
+  .dot { fill: #257de0; stroke: #ffffff; stroke-width: 2; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #191919; }
+    .title, .label { fill: #efefef; }
+    .sub, .tick, .axis-name, .note { fill: #9c9c9c; }
+    .grid { stroke: #333333; }
+    .axis { stroke: #555555; }
+    .base { stroke: #7a7a7a; }
+    .line { stroke: #338ced; }
+    .dot { fill: #338ced; stroke: #191919; }
+  }
+</style>
+<title id="t">AgentZero learning curve</title>
+<desc id="d">Test score by round: 0 remembered: 44/60, 35 remembered: 45/60, 70 remembered: 45/60, 105 remembered: 46/60, 140 remembered: 46/60</desc>
+<rect class="bg" width="720" height="400" rx="8"/>
+<text class="title" x="64" y="30">Test score as the agent practises</text>
+<text class="sub" x="64" y="50">+2 of 60 test questions from round 0 to round 4 · qwen2.5-coder:7b</text>
+<line class="grid" x1="64" x2="600" y1="344.0" y2="344.0"/>
+<text class="tick" x="56" y="348.0" text-anchor="end">50%</text>
+<line class="grid" x1="64" x2="600" y1="289.6" y2="289.6"/>
+<text class="tick" x="56" y="293.6" text-anchor="end">60%</text>
+<line class="grid" x1="64" x2="600" y1="235.2" y2="235.2"/>
+<text class="tick" x="56" y="239.2" text-anchor="end">70%</text>
+<line class="grid" x1="64" x2="600" y1="180.8" y2="180.8"/>
+<text class="tick" x="56" y="184.8" text-anchor="end">80%</text>
+<line class="grid" x1="64" x2="600" y1="126.4" y2="126.4"/>
+<text class="tick" x="56" y="130.4" text-anchor="end">90%</text>
+<line class="grid" x1="64" x2="600" y1="72.0" y2="72.0"/>
+<text class="tick" x="56" y="76.0" text-anchor="end">100%</text>
+<line class="axis" x1="64" x2="600" y1="344" y2="344"/>
+<text class="tick" x="64.0" y="364" text-anchor="middle">0</text>
+<text class="tick" x="198.0" y="364" text-anchor="middle">35</text>
+<text class="tick" x="332.0" y="364" text-anchor="middle">70</text>
+<text class="tick" x="466.0" y="364" text-anchor="middle">105</text>
+<text class="tick" x="600.0" y="364" text-anchor="middle">140</text>
+<text class="axis-name" x="332.0" y="390" text-anchor="middle">training questions remembered</text>
+<line class="base" x1="64" x2="600" y1="217.1" y2="217.1"/>
+<text class="note" x="610" y="233.1">no memory</text>
+<polyline class="line" points="64.0,217.1 198.0,208.0 332.0,208.0 466.0,198.9 600.0,198.9"/>
+<circle class="dot" cx="64.0" cy="217.1" r="5"><title>round 0: 0 remembered, 44/60 (73%)</title></circle>
+<circle class="dot" cx="198.0" cy="208.0" r="5"><title>round 1: 35 remembered, 45/60 (75%)</title></circle>
+<circle class="dot" cx="332.0" cy="208.0" r="5"><title>round 2: 70 remembered, 45/60 (75%)</title></circle>
+<circle class="dot" cx="466.0" cy="198.9" r="5"><title>round 3: 105 remembered, 46/60 (77%)</title></circle>
+<circle class="dot" cx="600.0" cy="198.9" r="5"><title>round 4: 140 remembered, 46/60 (77%)</title></circle>
+<text class="label" x="74.0" y="205.1">44/60 (73%)</text>
+<text class="label" x="612.0" y="202.9">46/60 (77%)</text>
+</svg>

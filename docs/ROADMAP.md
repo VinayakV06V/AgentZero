@@ -30,8 +30,8 @@ test questions** it has never seen.
 
 | Status | Build | Done when |
 | --- | --- | --- |
-| Next | Learning curve: baseline vs. with memory per round | Curve in README |
-| | Dashboard: lessons with wins, losses, source; edit/delete | Shows real lessons |
+| Done | Learning curve: baseline vs. with memory per round (`plot` draws it as SVG) | Curve in README |
+| Next | Dashboard: lessons with wins, losses, source; edit/delete | Shows real lessons |
 | | Question explorer: prompt, lessons used, SQL, pass/fail | Click a failure, see why |
 | | Experiments: 2 models, memory on vs. off | Results table in README |
 | | Polish: architecture diagram, demo GIF, deploy, tag v1.0 | A stranger can try the live demo |
