@@ -1,5 +1,12 @@
 # Dev log
 
+## 2026-12-23: skill memory that survives a new chat
+- A real test in a chat app showed the skill's memory is wiped when the chat ends (the workspace
+  is temporary). New `export` / `import` commands save the memory to one JSON file
+  (`agentzero-memory.json`) and load it back without duplicates.
+- SKILL.md: load an attached memory file first; in a temporary workspace, offer the file once
+  after the first save. `references/setup.md` says where memory lasts by itself.
+
 ## 2026-12-23: skill version
 - `skill/agentzero/`: AgentZero as a skill for AI assistants. `SKILL.md` gives the steps (schema,
   similar solved questions, write SQL, run read-only, answer, remember when confirmed).

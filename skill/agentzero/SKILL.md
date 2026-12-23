@@ -2,7 +2,7 @@
 name: agentzero
 description: Answer plain-English questions about a SQLite database by writing and safely running SQL, and remember confirmed answers so similar questions get easier over time. Use when the user asks a question about data in a .sqlite, .sqlite3 or .db file, or wants a SQL query written for one.
 summary: A SQL analyst for your SQLite files that reads the schema, runs only read-only queries, and learns from every answer you confirm.
-version: 1.0.0
+version: 1.1.0
 tags: [sql, sqlite, data-analysis, text-to-sql, memory]
 keywords: [sqlite, sql, query, database, analytics, text-to-sql]
 use_cases:
@@ -24,11 +24,15 @@ What this skill does:
    50 rows shown (`query`).
 3. Remembers questions with their confirmed SQL, plus facts about each database, and finds the
    most similar ones for a new question (`remember`, `note`, `similar`).
+4. Saves that memory to one file and loads it back, so it can move to a new chat or another
+   computer (`export`, `import`).
 
 ## Steps for every question
 
 1. **Find the database file.** Use the path the user gave. If there is none, ask for it. Only
-   SQLite files work (see `references/setup.md`).
+   SQLite files work (see `references/setup.md`). If the user also gave an
+   `agentzero-memory.json` file (or one sits next to the database), load it first, once per
+   conversation: `python scripts/agentzero.py import FILE`
 2. **Read the schema** once per database in this conversation:
    `python scripts/agentzero.py schema PATH`
 3. **Check memory:** `python scripts/agentzero.py similar PATH "QUESTION"`
@@ -51,11 +55,20 @@ What this skill does:
      `remember`. If the correction teaches a fact about the data (for example "status 'A' means
      active"), save that too: `python scripts/agentzero.py note PATH "FACT"`
    - Never save SQL the user said was wrong. Ask before saving if you are unsure.
+   - **Keep the memory.** If you run in a temporary workspace that is wiped when the chat ends
+     (a chat app's sandbox, not the user's own computer), the memory goes with it. The first
+     time you save something in such a workspace, tell the user once and offer the file:
+     `python scripts/agentzero.py export agentzero-memory.json`, then give them that file to
+     download. Say that attaching it in the next chat brings the memory back. Offer an updated
+     file again when they end the session or ask for it. On the user's own computer the memory
+     keeps itself; do not offer the file unless they ask.
 
 ## Other commands
 
 - `python scripts/agentzero.py memory [PATH]`: list what is remembered (all databases, or one).
 - `python scripts/agentzero.py forget ID`: delete a remembered answer (`12`) or note (`n12`).
+- `python scripts/agentzero.py export [FILE]` / `import FILE`: save the whole memory to one
+  JSON file (default `agentzero-memory.json`) and load it back. Loading twice adds nothing twice.
 - `python scripts/demo_db.py [PATH]`: make a small made-up shop database to try the skill on.
 - Add `--memory FILE` before the command to keep a separate memory (default
   `~/.agentzero/memory.sqlite`). Memory is matched by the database's file name.
