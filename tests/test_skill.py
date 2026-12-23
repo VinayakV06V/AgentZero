@@ -133,3 +133,40 @@ def test_packer_catches_links_and_missing_fields(tmp_path):
     issues = packer.problems(root)
     assert "SKILL.md front matter has no description" in issues
     assert "SKILL.md links to a website" in issues
+
+
+def test_export_import_moves_memory_without_duplicates(shop, tmp_path):
+    first = az.Memory(tmp_path / "one.sqlite")
+    first.remember(shop, "How many customers?", "SELECT COUNT(*) FROM customers")
+    first.note(shop, "status A means active")
+    out = tmp_path / "agentzero-memory.json"
+    assert first.export(out) == (1, 1)
+
+    second = az.Memory(tmp_path / "two.sqlite")
+    assert second.load(out) == (1, 1)
+    assert second.load(out) == (0, 0)
+    assert second.similar(shop, "count customers")[0][3] == "SELECT COUNT(*) FROM customers"
+    assert second.notes(shop)[0][2] == "status A means active"
+
+    first.remember(shop, "How many customers?", "SELECT COUNT(id) FROM customers")
+    first.export(out)
+    assert second.load(out) == (1, 0)  # changed SQL updates the old entry
+    assert len(second.solved()) == 1
+
+
+@pytest.mark.parametrize("content", ["{}", "not json", '{"format": "other"}'])
+def test_import_rejects_other_files(tmp_path, content):
+    bad = tmp_path / "bad.json"
+    bad.write_text(content)
+    with pytest.raises(az.QueryError):
+        az.Memory(tmp_path / "m.sqlite").load(bad)
+
+
+def test_cli_export_and_import(shop, tmp_path, capsys):
+    m1, m2 = str(tmp_path / "a.sqlite"), str(tmp_path / "b.sqlite")
+    out = str(tmp_path / "mem.json")
+    az.main(["--memory", m1, "note", shop, "orders have no city"])
+    assert az.main(["--memory", m1, "export", out]) == 0
+    assert az.main(["--memory", m2, "import", out]) == 0
+    assert "1 new note" in capsys.readouterr().out
+    assert az.main(["--memory", m2, "import", str(tmp_path / "missing.json")]) == 1

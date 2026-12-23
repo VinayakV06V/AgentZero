@@ -10,6 +10,8 @@ Plain Python 3.8+, no packages to install. Every command prints plain text.
     python agentzero.py note     DB "TEXT"              save a fact about this database
     python agentzero.py memory   [DB]                   list what is remembered
     python agentzero.py forget   ID                     delete a remembered answer (or note: n12)
+    python agentzero.py export   [FILE]                 save memory to one file to keep or move
+    python agentzero.py import   FILE                   load a saved memory file (no duplicates)
 
 Memory lives in ~/.agentzero/memory.sqlite (change it with --memory PATH). It is keyed by the
 database's file name, so it keeps working if the file is moved.
@@ -18,6 +20,7 @@ database's file name, so it keeps working if the file is moved.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import re
 import sqlite3
@@ -28,6 +31,8 @@ from datetime import datetime
 from pathlib import Path
 
 DEFAULT_MEMORY = Path.home() / ".agentzero" / "memory.sqlite"
+DEFAULT_EXPORT = "agentzero-memory.json"
+MEMORY_FORMAT = "agentzero-memory/1"
 SAME_DB_BONUS = 2.0
 MAX_CELL = 60
 
@@ -186,6 +191,43 @@ class Memory:
         self.conn.commit()
         return cur.rowcount > 0
 
+    def export(self, out: Path) -> tuple[int, int]:
+        """Write every solved question and note to one JSON file. Returns (solved, notes)."""
+        solved = [{"db": key, "question": q, "sql": sql} for _, key, q, sql in self.solved()]
+        notes = [{"db": key, "text": text} for _, key, text in self.notes()]
+        data = {"format": MEMORY_FORMAT, "exported": self._now(), "solved": solved,
+                "notes": notes}
+        out = Path(out).expanduser()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return len(solved), len(notes)
+
+    def load(self, src: Path) -> tuple[int, int]:
+        """Merge a file from `export`. Returns (solved, notes) that were new or changed."""
+        try:
+            data = json.loads(Path(src).expanduser().read_text(encoding="utf-8"))
+        except (OSError, ValueError) as err:
+            raise QueryError(f"cannot read memory file: {err}") from err
+        if not isinstance(data, dict) or data.get("format") != MEMORY_FORMAT:
+            raise QueryError("not an AgentZero memory file")
+        new_solved = new_notes = 0
+        for item in data.get("solved", []):
+            key, q, sql = item.get("db"), item.get("question"), item.get("sql")
+            if not (key and q and sql):
+                continue
+            old = self.conn.execute("SELECT sql FROM solved WHERE db=? AND lower(question)=lower(?)",
+                                    (key, q.strip())).fetchone()
+            if old is None or old[0] != sql.strip():
+                self.remember(key, q, sql)
+                new_solved += 1
+        for item in data.get("notes", []):
+            key, text = item.get("db"), (item.get("text") or "").strip()
+            if key and text and not self.conn.execute(
+                    "SELECT 1 FROM notes WHERE db=? AND text=?", (key, text)).fetchone():
+                self.note(key, text)
+                new_notes += 1
+        return new_solved, new_notes
+
     def similar(self, db: str, question: str, k: int = 3) -> list[tuple]:
         """The k remembered answers most like `question`; this database's answers rank higher."""
         items = self.solved()
@@ -275,6 +317,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("db", nargs="?")
     s = sub.add_parser("forget")
     s.add_argument("id")
+    s = sub.add_parser("export")
+    s.add_argument("file", nargs="?", default=DEFAULT_EXPORT)
+    s = sub.add_parser("import")
+    s.add_argument("file")
     a = p.parse_args(argv)
 
     try:
@@ -316,6 +362,12 @@ def main(argv: list[str] | None = None) -> int:
             ok = Memory(Path(a.memory)).forget(a.id)
             print(f"forgot {a.id}" if ok else f"nothing with id {a.id}")
             return 0 if ok else 1
+        elif a.cmd == "export":
+            solved, notes = Memory(Path(a.memory)).export(Path(a.file))
+            print(f"saved {solved} solved question(s) and {notes} note(s) to {a.file}")
+        elif a.cmd == "import":
+            solved, notes = Memory(Path(a.memory)).load(Path(a.file))
+            print(f"loaded {solved} new or changed solved question(s) and {notes} new note(s)")
     except QueryError as err:
         print(f"error: {err}")
         return 1

@@ -38,3 +38,16 @@ error: only SELECT or WITH queries are allowed
 python scripts/agentzero.py query shop.sqlite "WITH x AS (SELECT 1) DELETE FROM orders"
 error: not authorized
 ```
+
+## Next chat (temporary workspace)
+
+At the end of the first chat the assistant ran
+`python scripts/agentzero.py export agentzero-memory.json` and gave the user the file.
+
+**New chat, user attaches** `shop.sqlite` **and** `agentzero-memory.json`**:** Which city's active
+customers ordered the most?
+
+1. `python scripts/agentzero.py import agentzero-memory.json` prints
+   `loaded 1 new or changed solved question(s) and 1 new note(s)`.
+2. `similar` finds the saved city question and the note about status `A`, so the assistant
+   answers without asking what `A` means again.
