@@ -7,12 +7,15 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: baseline SQL agent, grader and eval runner work (no learning yet). Baseline: 42/60 (70%). Next: reflection (turn failures into lessons). See the [roadmap](docs/ROADMAP.md).
+> Status: the learning loop works. Test score goes from 44/60 (73%) with an empty memory to
+> 46/60 (77%) after practising all 140 training questions. Next: a dashboard. See the
+> [roadmap](docs/ROADMAP.md).
 
 ## Baseline score
 
 Before any learning: **42/60 (70%)** on the 60 test questions (10 databases, local model
-qwen2.5-coder:7b via Ollama, 2026-12-16). This is the starting point of the learning curve.
+qwen2.5-coder:7b via Ollama, 2026-12-16). With repeatable answers (temperature 0, added later) the
+same agent scores 44/60, which is round 0 of the learning curve below.
 
 | Database | Level | Correct |
 | --- | --- | --- |
@@ -49,7 +52,28 @@ Question ──► Agent writes SQL ──► Grader ──► Run log ──►
 
 ## Results
 
-_Coming soon: learning curve (baseline vs. with memory)._
+![Learning curve: test score rises from 44/60 to 46/60 as the agent remembers more practised questions](docs/learning-curve.svg)
+
+The agent starts with an empty memory and takes the 60-question test (round 0). Then, in each of
+4 rounds, it practises 35 new training questions, remembers each one with its correct SQL, and
+takes the test again. On every test question it is shown the 3 most similar questions it has
+practised. It never sees a test answer.
+
+| Round | Remembered | Practice right | Test score |
+| --- | --- | --- | --- |
+| 0 | 0 | - | 44/60 (73%) |
+| 1 | 35 | 26/35 | 45/60 (75%) |
+| 2 | 70 | 30/35 | 45/60 (75%) |
+| 3 | 105 | 21/35 | 46/60 (77%) |
+| 4 | 140 | 26/35 | 46/60 (77%) |
+
+qwen2.5-coder:7b via Ollama, temperature 0, 2026-12-22. The score never drops as memory grows.
+Numbers: [docs/results/learning-curve.json](docs/results/learning-curve.json). Redraw the chart
+from your own run with `python -m agentzero learn` and then `python -m agentzero plot`.
+
+What did not help: short "when X, do Y" rules written from failures. Even after keeping only the
+rules that fixed their own question, they scored 43/60, below the 44/60 baseline. Worked examples
+transfer better than rules for a 7B model.
 
 ## Quick start
 
@@ -77,6 +101,7 @@ python -m agentzero remember  # store practised training questions + correct SQL
 python -m agentzero memory    # what is in the memory
 python -m agentzero eval --examples   # test score with 3 similar solved questions per question
 python -m agentzero learn --rounds 4   # practise in rounds from an empty memory: the learning curve
+python -m agentzero plot   # draw the newest learning curve to docs/learning-curve.svg
 ```
 
 ### Choosing the AI model

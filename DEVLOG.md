@@ -1,5 +1,12 @@
 # Dev log
 
+## 2026-12-23: learning curve graph
+- New command `python -m agentzero plot`: draws the newest `runs/*_learn/curve.json` as an SVG
+  (`docs/learning-curve.svg`) and prints the numbers as a table. Plain Python, no plotting library.
+  The SVG follows light or dark mode.
+- README Results section: the chart from the laptop run (44 -> 45 -> 45 -> 46 -> 46 out of 60),
+  the table, and what did not help (rule lessons). Raw numbers in `docs/results/learning-curve.json`.
+
 ## 2026-12-22: learning loop
 - New command `python -m agentzero learn --rounds 4`: starts from an empty memory, tests (round 0),
   then each round practises the next chunk of training questions (with what it has remembered so
