@@ -9,3 +9,4 @@ data/*
 runs/*
 !runs/.gitkeep
 .cache/
+dist/

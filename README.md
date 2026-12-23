@@ -116,10 +116,24 @@ Set `AGENTZERO_PROVIDER` in `.env`:
 
 Every answer is cached in `.cache/llm/`, so re-running the same prompt costs nothing.
 
+## Use it as an AI assistant skill
+
+`skill/agentzero/` packs the same idea as a skill for AI assistants that read `SKILL.md` files.
+There the assistant writes the SQL, and one plain Python script (no installs) gives it the
+schema, runs queries read-only and remembers answers the user confirmed, so similar questions get
+easier. It works on any SQLite file. Try it on a demo database:
+
+```bash
+python skill/agentzero/scripts/demo_db.py shop.sqlite
+python skill/agentzero/scripts/agentzero.py schema shop.sqlite
+python skill/build_zip.py   # dist/agentzero-skill.zip, ready to upload
+```
+
 ## Project layout
 
 ```
 src/agentzero/   the agent package (cli, config; more each day)
+skill/agentzero/ the same agent as an AI assistant skill (SKILL.md + scripts)
 tests/           pytest tests, run by CI on every PR
 data/            benchmark databases (downloaded, not committed)
 runs/            results of each eval run (not committed)

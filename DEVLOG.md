@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-23: skill version
+- `skill/agentzero/`: AgentZero as a skill for AI assistants. `SKILL.md` gives the steps (schema,
+  similar solved questions, write SQL, run read-only, answer, remember when confirmed).
+- `scripts/agentzero.py`: one standard-library script. `query` opens the file read-only and a
+  SQLite authorizer allows only reading, with a time and row limit. Memory of confirmed answers
+  and notes in `~/.agentzero/memory.sqlite`, found again with BM25 (same database ranks first).
+- `scripts/demo_db.py` makes a small shop database to try it on. `skill/build_zip.py` checks
+  SKILL.md and that no file links to a website, then writes `dist/agentzero-skill.zip`.
+
 ## 2026-12-23: learning curve graph
 - New command `python -m agentzero plot`: draws the newest `runs/*_learn/curve.json` as an SVG
   (`docs/learning-curve.svg`) and prints the numbers as a table. Plain Python, no plotting library.
