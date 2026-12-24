@@ -30,6 +30,24 @@ def test_extract_sql(reply, expected):
     assert extract_sql(reply) == expected
 
 
+@pytest.mark.parametrize(
+    "reply, expected",
+    [
+        # a comment must not swallow the rest of the query when lines are joined
+        ("```sql\nSELECT n -- the name\nFROM t\n```", "SELECT n FROM t"),
+        ("```sql\nSELECT n /* the\nname */ FROM t; -- done; bye\n```", "SELECT n FROM t"),
+        # text inside quotes is data: keep it exactly
+        ("SELECT id FROM t WHERE n = 'a;b'", "SELECT id FROM t WHERE n = 'a;b'"),
+        ("SELECT id FROM t WHERE n = 'x  y'", "SELECT id FROM t WHERE n = 'x  y'"),
+        ("SELECT id FROM t WHERE n = 'it''s -- ok'; SELECT 2",
+         "SELECT id FROM t WHERE n = 'it''s -- ok'"),
+        ('SELECT "a;  b" FROM t', 'SELECT "a;  b" FROM t'),
+    ],
+)
+def test_extract_sql_respects_quotes_and_comments(reply, expected):
+    assert extract_sql(reply) == expected
+
+
 # ---------------------------------------------------------------- prompt
 
 
@@ -100,3 +118,10 @@ def test_ask_unknown_db_is_a_clear_error(cli_env, capsys):
 def test_ask_without_arguments_shows_usage(cli_env, capsys):
     assert main(["ask"]) == 2
     assert "usage" in capsys.readouterr().out
+
+
+def test_cli_ask_example_without_data_is_a_clear_error(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("AGENTZERO_DATA_DIR", str(tmp_path / "empty"))
+    monkeypatch.setenv("AGENTZERO_PROVIDER", "fake")
+    assert main(["ask", "--example", "shop-0000"]) == 1
+    assert "agentzero data" in capsys.readouterr().out

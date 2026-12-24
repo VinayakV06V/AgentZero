@@ -108,3 +108,36 @@ def test_rows_match_helper():
     assert rows_match([(1,), (2,)], [(2,), (1,)], ordered=False)
     assert not rows_match([(1,), (2,)], [(2,), (1,)], ordered=True)
     assert not rows_match([(1,)], [(1,), (1,)], ordered=False)
+
+
+# ---------------------------------------------------------------- safety and odd data
+
+
+@pytest.mark.parametrize("sql", ["ATTACH '{new}' AS o", "VACUUM INTO '{new}'"])
+def test_a_query_can_never_create_a_file(db, tmp_path, sql):
+    new = tmp_path / "new.sqlite"
+    g = grade(sql.format(new=new.as_posix()), "SELECT 1", db)
+    assert g.status == SQL_ERROR
+    assert not new.exists()
+
+
+def test_text_that_is_not_utf8_can_be_read(db):
+    con = sqlite3.connect(db)
+    con.execute("INSERT INTO student VALUES (5, CAST(x'4AFC72' AS TEXT), 23, 5.0)")
+    con.commit()
+    con.close()
+    assert grade("SELECT name FROM student", "SELECT name FROM student", db).passed
+
+
+def test_order_by_inside_a_subquery_does_not_fix_the_order(db):
+    gold = "SELECT name FROM student WHERE id IN (SELECT id FROM student ORDER BY age LIMIT 2)"
+    assert grade("SELECT name FROM student WHERE age < 22 ORDER BY name DESC", gold, db).passed
+    # an ORDER BY of the whole query still counts, also next to brackets and quotes
+    ordered = "SELECT name FROM student WHERE name != ')' AND id IN (1, 2, 3) ORDER BY age"
+    assert grade(ordered + " DESC", ordered, db).detail == "right rows, wrong order"
+
+
+def test_database_path_with_special_characters(db, tmp_path):
+    odd = tmp_path / "50% #1.sqlite"
+    odd.write_bytes(db.read_bytes())
+    assert run_query(odd, "SELECT COUNT(*) FROM student") == [(4,)]

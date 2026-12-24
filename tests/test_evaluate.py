@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -7,6 +8,7 @@ from agentzero.agent import AgentAnswer
 from agentzero.cli import main
 from agentzero.data import download_spider, load_examples
 from agentzero.evaluate import (
+    GOLD_ERROR,
     LLM_ERROR,
     QuestionResult,
     format_summary,
@@ -146,3 +148,10 @@ def test_eval_without_data_is_a_clear_error(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("AGENTZERO_DATA_DIR", str(tmp_path / "empty"))
     assert main(["eval"]) == 1
     assert "agentzero data" in capsys.readouterr().out
+
+
+def test_a_broken_correct_query_does_not_stop_the_run(examples):
+    broken = replace(examples[0], gold_sql="SELECT nope FROM product")
+    results = run_eval(ScriptedAgent({}), [broken, examples[1]])
+    assert [r.status for r in results] == [GOLD_ERROR, "wrong_rows"]
+    assert "no such column" in results[0].detail

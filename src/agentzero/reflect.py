@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass
 
 from agentzero.data import get_schema
-from agentzero.evaluate import LLM_ERROR, QuestionResult
+from agentzero.evaluate import GOLD_ERROR, LLM_ERROR, QuestionResult
 from agentzero.lessons import Lesson
 from agentzero.llm import LLM, LLMError
 
@@ -108,6 +108,8 @@ def reflect_on(llm: LLM, result: QuestionResult, db_path) -> Reflection:
         return Reflection(result, None, "question passed, nothing to learn")
     if result.status == LLM_ERROR:
         return Reflection(result, None, "model call failed, no SQL to learn from")
+    if result.status == GOLD_ERROR:
+        return Reflection(result, None, "the correct SQL did not run, nothing to learn from")
     prompt = build_reflect_prompt(result, get_schema(db_path))
     try:
         reply = llm.ask(prompt, system=REFLECT_SYSTEM)

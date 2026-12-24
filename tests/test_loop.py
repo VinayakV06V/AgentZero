@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -94,3 +95,17 @@ def test_learn_command_saves_curve_and_rounds(cli_env, capsys):
 
 def test_learn_rejects_zero_rounds(cli_env, capsys):
     assert main(["learn", "--rounds", "0"]) == 2
+
+
+def test_learn_never_practises_a_rewording_of_a_test_question(cli_env, capsys, monkeypatch):
+    from agentzero import data
+
+    def split_with_twin(examples, **kwargs):
+        train, test = split_examples(examples, **kwargs)
+        return train + [replace(test[0], id="twin", question="Same thing, other words")], test
+
+    monkeypatch.setattr(data, "split_examples", split_with_twin)
+    assert main(["learn", "--rounds", "1"]) == 0
+    assert "left out 1 training question" in capsys.readouterr().out
+    (path,) = (cli_env / "runs").glob("*_learn/memory.db")
+    assert "twin" not in [e.id for e in ExperienceStore(path).all()]
