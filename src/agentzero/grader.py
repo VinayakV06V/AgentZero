@@ -53,12 +53,23 @@ def _guard(action, *_):
 
 
 def run_query(db_path: Path, sql: str, timeout_s: float = 5.0) -> list[tuple]:
-    """Run one query on a read-only connection and return all rows.
+    """Run one query on a read-only connection and return all rows."""
+    return fetch(db_path, sql, timeout_s)[1]
+
+
+def fetch(
+    db_path: Path, sql: str, timeout_s: float = 5.0,
+    max_rows: int | None = None, max_length: int | None = None,
+) -> tuple[list[str], list[tuple]]:
+    """Run one query on a read-only connection: (column names, rows).
 
     Read-only means a bad query (DELETE, DROP...) can never change the database, and the
-    guard refuses everything except reading.
+    guard refuses everything except reading. `max_rows` stops reading early, and `max_length`
+    is the longest text or row in bytes, so that a strange query cannot fill the memory.
     """
     con = open_readonly(db_path)
+    if max_length is not None:
+        con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, max_length)
     con.set_authorizer(_guard)
     # some Spider databases hold names that are not valid UTF-8
     con.text_factory = lambda raw: raw.decode("utf-8", errors="replace")
@@ -66,7 +77,9 @@ def run_query(db_path: Path, sql: str, timeout_s: float = 5.0) -> list[tuple]:
     # SQLite calls this every 10k steps; returning non-zero aborts the query.
     con.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
     try:
-        return con.execute(sql).fetchall()
+        cur = con.execute(sql)
+        rows = cur.fetchall() if max_rows is None else cur.fetchmany(max_rows)
+        return [c[0] for c in cur.description or []], rows
     except sqlite3.OperationalError as err:
         if "interrupted" in str(err).lower():
             raise QueryTimeout(f"query ran longer than {timeout_s:g}s") from err

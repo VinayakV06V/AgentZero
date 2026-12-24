@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AgentZero: ask your data a question in plain English</title>
+<meta name="description" content="AgentZero turns a plain English question into SQL, runs it and shows you both. Try it on a sample shop.">
+<meta name="theme-color" content="#060504">
+<link rel="icon" type="image/png" href="icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Urbanist:ital,wght@0,300..700;1,600..800&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="opening">
+<div id="ground" aria-hidden="true"></div>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<div id="flash" aria-hidden="true"></div>
+
+<section id="opening" aria-label="Opening page">
+  <p class="mark"><span>Agent</span><span>Zero</span></p>
+  <div class="foot"><p>Ask your data a question in plain English.</p><button id="enter" type="button">Enter</button></div>
+</section>
+
+<main id="site">
+  <header class="top"><a class="logo" href="#top">AgentZero</a><nav><a href="#how">How it works</a><a href="#score">Score</a><a href="https://github.com/VinayakV06V/AgentZero">GitHub</a></nav><a class="pill" href="#try">Try it</a></header>
+  <section class="hero" id="top" data-shape="0">
+    <p class="ghost" aria-hidden="true">AgentZero</p>
+    <h1><span>Turning <i>questions</i></span><span><i>into answers</i> you can check</span></h1>
+    <div class="herofoot"><div><p>Type a question in plain English. AgentZero writes the SQL, runs it and shows you both.</p><a class="cta" href="#try">Ask a question</a></div>
+    <dl><div><dt>47/60</dt><dd>test questions right with Gemini 3.5 Flash-Lite</dd></div><div><dt>44/60</dt><dd>right with a small model on a laptop</dd></div></dl></div>
+  </section>
+  <section class="how" id="how"><div class="pin">
+    <h2>How it works</h2>
+    <ol class="deck"><li><h3>Ask</h3><code>Which categories earn the most?</code><p>Type what you want to know about the sample shop, the way you would ask a person.</p></li><li><h3>Write</h3><code>SELECT p.category,
+  SUM(oi.quantity * p.price)
+FROM order_items oi …</code><p>AgentZero reads the table names and writes the SQL. You see every line of it.</p></li><li><h3>Answer</h3><code>electronics  144,604
+bags         130,000
+kitchen       41,100</code><p>The query runs on the database and the rows come back as a table you can read.</p></li></ol>
+  </div></section>
+  <section class="try" id="try" data-shape="3"><div class="tool">
+    <h2>Ask the sample shop</h2>
+    <form><label for="ask"><span>Your question</span><input id="ask" autocomplete="off" maxlength="300" enterkeyhint="send"></label><button class="cta">Ask</button></form>
+    <div class="asks"></div>
+    <p class="note" role="status"></p>
+    <pre tabindex="0" aria-label="The SQL it wrote"></pre>
+    <div class="rows"><table><thead></thead><tbody></tbody></table></div>
+    <details><summary>What is in this shop?</summary><p>Made-up data in four tables: customers (name, city, status, date joined), products (name, category, price), orders (customer, date) and the items in each order (product, quantity). Status A is an active customer, X is a closed account.</p></details>
+    <p class="fine">AgentZero can be wrong, so check the SQL. Questions you type go to Google Gemini, and Google may read them to improve its products, so leave out anything private. For ages 18 and over.</p>
+  </div></section>
+  <section class="score" id="score" data-shape="4"><div><h2>47 of 60, measured on questions it had never seen</h2><p>That is with Gemini 3.5 Flash-Lite. A small Qwen 7B model running on a laptop gets 44. The questions cover 10 different databases.</p><div class="sixty" role="img" aria-label="47 of 60 test questions right"></div></div></section>
+  <footer><p>AgentZero, by Vinayak Varshney</p><nav><a href="https://github.com/VinayakV06V/AgentZero">GitHub</a><a href="https://vinayakvarshney.vercel.app/">Portfolio</a><button type="button" id="replay">Replay opening</button></nav></footer>
+</main>
+
+<script type="module" src="site.js"></script>
+</body>
+</html>

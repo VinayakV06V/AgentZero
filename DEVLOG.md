@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-24: a website people can try
+- `web/`: black and gold 3D page (three.js) with a question box. Four sample questions have saved
+  answers; anything else goes to `POST /api/ask`.
+- `src/agentzero/web.py`: Gemini with `--rules --samples` writes the SQL, which runs read-only on
+  the made-up shop with limits on time, rows and text length. If the SQL fails, the page says so.
+- `python -m agentzero web` runs the same thing locally; `vercel.json` and `api/ask.py` run it on
+  Vercel. Setup steps and the free key's rules are in docs/WEBSITE.md.
+- `grader.run_query` now shares its guarded code with the website (`grader.fetch`).
+
 ## 2026-12-24: Gemini, to compare a stronger model
 - Practice scores with the local 7B model: 98/140 plain, 99 with sample rows, 99 with the answer
   rules, 100 with both. That is within luck, so prompts are not what holds it back.
