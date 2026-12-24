@@ -12,6 +12,7 @@ from agentzero.evaluate import (
     LLM_ERROR,
     QuestionResult,
     format_summary,
+    load_run,
     run_eval,
     save_run,
     summarize,
@@ -106,6 +107,15 @@ def test_save_run_writes_results_json(tmp_path):
     # a second run in the same second gets its own folder
     again = save_run([], tmp_path, "test", now=now)
     assert again != run_dir and again.exists()
+
+
+def test_load_run_skips_fields_it_does_not_know(tmp_path):
+    path = save_run([_result("shop", "pass")], tmp_path, "train") / "results.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["results"][0]["repairs"] = 1  # saved by a version that had self-repair
+    path.write_text(json.dumps(data), encoding="utf-8")
+    split, results = load_run(path)
+    assert split == "train" and results[0].passed
 
 
 # ---------------------------------------------------------------- CLI

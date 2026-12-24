@@ -1,5 +1,6 @@
 """The Gemini provider, with a fake web connection."""
 
+import http.client
 import io
 import json
 import urllib.error
@@ -30,6 +31,8 @@ def web(monkeypatch):
     def urlopen(req, timeout):
         requests.append(req)
         reply = queue.pop(0)
+        if isinstance(reply, OSError):
+            raise reply
         if isinstance(reply, tuple):
             raise urllib.error.HTTPError(req.full_url, reply[0], "", {}, io.BytesIO(reply[1].encode()))
         return io.BytesIO(json.dumps(reply).encode())
@@ -59,6 +62,17 @@ def test_waits_as_long_as_google_asks_then_tries_again(web):
     waits = []
     assert provider(waits).complete("m", "", "hi", 50).text == "SELECT 1"
     assert waits == [31.0, 10]
+
+
+def test_tries_again_when_the_connection_drops(web):
+    dropped = http.client.RemoteDisconnected("Remote end closed connection without response")
+    web[0].extend([dropped, OK])
+    waits = []
+    assert provider(waits).complete("m", "", "hi", 50).text == "SELECT 1"
+    assert waits == [5]
+    web[0].extend([dropped] * GeminiProvider.TRIES)
+    with pytest.raises(LLMError, match="Could not reach Gemini"):
+        provider().complete("m", "", "hi", 50)
 
 
 def test_keeps_a_gap_between_calls(web):

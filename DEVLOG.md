@@ -6,6 +6,10 @@
 - Gemini on the 140 practice questions: 104 plain, 109 with `--rules --samples` (114 and 118 with
   column order ignored). So the stronger model gains 6 over the 7B model, and the two switches,
   which did almost nothing for the 7B model, add 5 more. The test questions are not used here.
+- Checked the 31 mistakes left: 9 have only the columns in another order, in about 8 the reference
+  SQL is wrong and the agent's looks right (it sorts numbers stored as text, or takes the oldest dog
+  for the youngest), about 8 questions can be read in two ways, and about 6 are real mistakes, mostly
+  a JOIN that repeats rows. More prompt rules would mostly teach the test's quirks, so this stops here.
 - New provider `gemini` (default `gemini-3.5-flash-lite`, free tier, no SDK). It keeps to the free
   tier's speed, waits when Google is busy and stops when the day's free requests are used up.
 - `eval` says so when questions got no answer from the model, since that score is not final.
@@ -23,15 +27,11 @@
 - Every score now has a second line that ignores column order, as Spider's official scoring does.
   The strict score is unchanged and stays the main one; the two are never compared with each other.
 
-## 2026-12-24: self-repair for failed SQL
-- `eval --repair` / `ask --repair`: the agent runs its query (read-only). If SQLite gives an error,
-  a timeout, or there is no SQL at all, the agent sees its own query and the error message and
-  tries again, at most twice. It stops early if it writes the same query again.
-- It never sees the correct SQL or whether the rows are right, so wrong rows are not repaired.
-- `eval --repair` prints the score with and without repair from one run. `results.json` records
-  `first_sql` and `repairs` for each question.
-- Measured on the laptop: test 44/60 without and with repair, practice 98/140 to 99/140. Only 1 of the
-  16 wrong test answers is an SQL error, so it stays off by default.
+## 2026-12-24: self-repair tried and removed
+- The agent ran its query, and on an SQLite error saw its own SQL and the message and tried again, at
+  most twice. 7B model: test 44/60 with and without it, practice 98/140 to 99/140.
+- Almost every mistake is a query that runs but returns the wrong rows. With Gemini, only 1 of the 31
+  practice mistakes is an SQL error, so the extra code was not worth keeping.
 
 ## 2026-12-24: bug check
 Skill (version 1.1.1, needs a new zip):

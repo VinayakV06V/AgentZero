@@ -216,8 +216,10 @@ class GeminiProvider:
                     raise LLMError(f"Gemini error {err.code}: {_google_message(text)}") from err
                 asked = re.search(r'"retryDelay":\s*"([\d.]+)s"', text)
                 self.sleep(max(float(asked[1]) if asked else 0, 5 * attempt))
-            except OSError as err:
-                raise LLMError(f"Could not reach Gemini: {err}") from err
+            except OSError as err:  # the connection dropped or timed out
+                if attempt == self.TRIES:
+                    raise LLMError(f"Could not reach Gemini: {err}") from err
+                self.sleep(5 * attempt)
         raise LLMError("Gemini: today's free requests are used up. Try again tomorrow.")
 
 

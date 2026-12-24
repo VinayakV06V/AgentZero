@@ -27,7 +27,7 @@ test questions** it has never seen.
 | Done | Gemini provider with a free tier, to compare a stronger model | Practice 104/140, next to 98/140 for the 7B model |
 | Helps Gemini, not the 7B model | Sample rows: the first rows of each table in the prompt (`eval --samples`) | 7B: 98/140 to 99/140. Gemini with the answer rules too: 104 to 109 |
 | Helps Gemini, not the 7B model | Answer rules: return only the columns asked for, in the order asked (`eval --rules`); a second score that ignores column order | 7B: 98/140 to 99/140, with sample rows 100/140. Gemini with sample rows: 104 to 109 |
-| Measured, no gain | Self-repair: when a query fails, the agent reads the error and fixes its SQL, at most twice (`eval --repair`) | 44/60 without and with repair; practice 98/140 to 99/140 |
+| Tried and removed | Self-repair: when a query fails, the agent reads the error and fixes its SQL, at most twice | 44/60 without and with repair; practice 98/140 to 99/140 |
 | | Lesson stats: count wins/losses per lesson on later runs, retire lessons that hurt | Each lesson shows its wins and losses |
 
 ## Phase 3: make it visible
