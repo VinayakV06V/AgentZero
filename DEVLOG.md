@@ -6,6 +6,9 @@
 - Gemini on the 140 practice questions: 104 plain, 109 with `--rules --samples` (114 and 118 with
   column order ignored). So the stronger model gains 6 over the 7B model, and the two switches,
   which did almost nothing for the 7B model, add 5 more. The test questions are not used here.
+- Test, run once with the practice winner (Gemini, `--rules --samples`): 47/60, or 51/60 with column
+  order ignored. The 7B model has 44/60 and 47/60. One answer was asked for again after the
+  connection dropped.
 - Checked the 31 mistakes left: 9 have only the columns in another order, in about 8 the reference
   SQL is wrong and the agent's looks right (it sorts numbers stored as text, or takes the oldest dog
   for the youngest), about 8 questions can be read in two ways, and about 6 are real mistakes, mostly

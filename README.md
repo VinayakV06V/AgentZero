@@ -7,8 +7,9 @@ Most LLM agents run the same prompt every time and repeat the same errors. Agent
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: the learning loop runs, but memory does not raise the score yet: 44/60 (73%) with an empty
-> memory and 44/60 after practising 131 questions. Next: make memory help, then a dashboard. See the
+> Status: best test score **47/60 (78%)** with Gemini 3.5 Flash-Lite; the free local model
+> (qwen2.5-coder:7b) scores 44/60 (73%). The learning loop runs, but memory does not raise the score
+> yet: still 44/60 after practising 131 questions. Next: make memory help, then a dashboard. See the
 > [roadmap](docs/ROADMAP.md).
 >
 > **Now on Agensi:** AgentZero is also a ready-made skill for AI assistants.
@@ -54,6 +55,23 @@ Question ──► Agent writes SQL ──► Grader ──► Run log ──►
 - **Learning:** the agent learns only from *train* questions and is scored only on unseen *test* questions.
 
 ## Results
+
+### Model and prompt
+
+| Model | Prompt | Practice (140) | Test (60) | Test, column order ignored |
+| --- | --- | --- | --- | --- |
+| qwen2.5-coder:7b (local, free) | plain | 98 (70%) | 44 (73%) | 47 (78%) |
+| gemini-3.5-flash-lite | plain | 104 (74%) | not run | not run |
+| gemini-3.5-flash-lite | `--rules --samples` | 109 (78%) | **47 (78%)** | 51 (85%) |
+
+`--samples` shows the agent the first rows of each table; `--rules` tells it to return only the
+columns asked for, in the order asked. The setup was chosen on the practice questions, and the test
+questions were then used once. Both the model and the prompt differ from the first row, and 3 more
+right out of 60 is a small gain, so read it together with the practice scores. The last column scores
+like Spider's official evaluation, which accepts the columns in any order; compare it only with itself.
+No memory is used here. Measured 2026-12-24.
+
+### Learning curve
 
 ![Learning curve: the test score stays between 43/60 and 45/60 as the agent remembers more practised questions](docs/learning-curve.svg)
 
