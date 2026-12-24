@@ -10,6 +10,9 @@ relevant rules on later questions. Every lesson is inspectable in a dashboard.
 > Status: the learning loop works. Test score goes from 44/60 (73%) with an empty memory to
 > 46/60 (77%) after practising all 140 training questions. Next: a dashboard. See the
 > [roadmap](docs/ROADMAP.md).
+>
+> **Now on Agensi:** AgentZero is also a ready-made skill for AI assistants.
+> [Get it on Agensi](https://www.agensi.io/skills/agentzero-ask-your-sqlite-database) ($5, one-time).
 
 ## Baseline score
 
@@ -121,7 +124,9 @@ Every answer is cached in `.cache/llm/`, so re-running the same prompt costs not
 `skill/agentzero/` packs the same idea as a skill for AI assistants that read `SKILL.md` files.
 There the assistant writes the SQL, and one plain Python script (no installs) gives it the
 schema, runs queries read-only and remembers answers the user confirmed, so similar questions get
-easier. It works on any SQLite file. Try it on a demo database:
+easier. It works on any SQLite file.
+
+The packaged skill is [on Agensi](https://www.agensi.io/skills/agentzero-ask-your-sqlite-database). To try it from this repo on a demo database:
 
 ```bash
 python skill/agentzero/scripts/demo_db.py shop.sqlite
