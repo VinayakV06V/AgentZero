@@ -1,16 +1,16 @@
 {
   "provider": "ollama",
   "model": "qwen2.5-coder:7b",
-  "date": "2026-12-22",
+  "date": "2026-12-24",
   "per_db": 20,
   "seed": 42,
   "rounds": 4,
   "top_k": 3,
   "curve": [
     {"round": 0, "memory": 0, "practised": 0, "practice_passed": 0, "passed": 44, "total": 60, "score": 0.7333},
-    {"round": 1, "memory": 35, "practised": 35, "practice_passed": 26, "passed": 45, "total": 60, "score": 0.75},
-    {"round": 2, "memory": 70, "practised": 35, "practice_passed": 30, "passed": 45, "total": 60, "score": 0.75},
-    {"round": 3, "memory": 105, "practised": 35, "practice_passed": 21, "passed": 46, "total": 60, "score": 0.7667},
-    {"round": 4, "memory": 140, "practised": 35, "practice_passed": 26, "passed": 46, "total": 60, "score": 0.7667}
+    {"round": 1, "memory": 33, "practised": 33, "practice_passed": 23, "passed": 44, "total": 60, "score": 0.7333},
+    {"round": 2, "memory": 66, "practised": 33, "practice_passed": 25, "passed": 45, "total": 60, "score": 0.75},
+    {"round": 3, "memory": 99, "practised": 33, "practice_passed": 19, "passed": 43, "total": 60, "score": 0.7167},
+    {"round": 4, "memory": 131, "practised": 32, "practice_passed": 25, "passed": 44, "total": 60, "score": 0.7333}
   ]
 }
