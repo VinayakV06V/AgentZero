@@ -1,5 +1,9 @@
 # Dev log
 
+## 2026-12-24: live on Agensi
+- The skill passed Agensi's review and is listed: [AgentZero: Ask Your SQLite Database](https://www.agensi.io/skills/agentzero-ask-your-sqlite-database).
+  The README links to it.
+
 ## 2026-12-23: skill memory that survives a new chat
 - A real test in a chat app showed the skill's memory is wiped when the chat ends (the workspace
   is temporary). New `export` / `import` commands save the memory to one JSON file
