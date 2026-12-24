@@ -156,12 +156,23 @@ class GeminiProvider:
     URL = "https://generativelanguage.googleapis.com/v1beta/models"
     TRIES = 5
 
-    def __init__(self, api_key: str | None = None, min_gap_s: float = 4.2, sleep=time.sleep):
+    def __init__(
+        self,
+        api_key: str | None = None,
+        min_gap_s: float = 4.2,
+        sleep=time.sleep,
+        tries: int = TRIES,
+        timeout_s: float = 120,
+        max_wait_s: float = float("inf"),
+    ):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY", "").strip()
         if not self.api_key:
             raise LLMError("GEMINI_API_KEY is not set. Add it to your .env file.")
         self.min_gap_s = min_gap_s  # the free tier allows about 15 requests a minute
         self.sleep = sleep
+        self.tries = tries
+        self.timeout_s = timeout_s  # for one request
+        self.max_wait_s = max_wait_s  # give up instead of waiting longer than this
         self.last_call = float("-inf")
         self.out_of_quota = False  # today's free requests are used up: stop asking
 
@@ -192,7 +203,7 @@ class GeminiProvider:
 
     def _send(self, model: str, body: bytes) -> dict:
         """POST the request; wait and try again when Google is busy or we ask too fast."""
-        for attempt in range(1, self.TRIES + 1):
+        for attempt in range(1, self.tries + 1):
             if self.out_of_quota:
                 raise LLMError("Gemini: today's free requests are used up. Try again tomorrow.")
             wait = self.last_call + self.min_gap_s - time.monotonic()
@@ -205,19 +216,22 @@ class GeminiProvider:
                 headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
             )
             try:
-                with urllib.request.urlopen(req, timeout=120) as resp:
+                with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
                     return json.loads(resp.read())
             except urllib.error.HTTPError as err:
                 text = err.read().decode("utf-8", errors="replace")
                 if err.code == 429 and "PerDay" in text:
                     self.out_of_quota = True
                     continue
-                if err.code not in (429, 500, 503) or attempt == self.TRIES:
+                if err.code not in (429, 500, 503) or attempt == self.tries:
                     raise LLMError(f"Gemini error {err.code}: {_google_message(text)}") from err
                 asked = re.search(r'"retryDelay":\s*"([\d.]+)s"', text)
-                self.sleep(max(float(asked[1]) if asked else 0, 5 * attempt))
+                wait = max(float(asked[1]) if asked else 0, 5 * attempt)
+                if wait > self.max_wait_s:
+                    raise LLMError(f"Gemini error {err.code}: {_google_message(text)}") from err
+                self.sleep(wait)
             except OSError as err:  # the connection dropped or timed out
-                if attempt == self.TRIES:
+                if attempt == self.tries:
                     raise LLMError(f"Could not reach Gemini: {err}") from err
                 self.sleep(5 * attempt)
         raise LLMError("Gemini: today's free requests are used up. Try again tomorrow.")

@@ -128,6 +128,7 @@ python -m agentzero eval --samples   # test score when the agent sees the first 
 python -m agentzero eval --rules   # test score when the agent is told which columns to return
 python -m agentzero learn --rounds 4   # practise in rounds from an empty memory: the learning curve
 python -m agentzero plot   # draw the newest learning curve to docs/learning-curve.svg
+python -m agentzero web   # the website on your own computer (needs GEMINI_API_KEY)
 ```
 
 ### Choosing the AI model
@@ -158,11 +159,19 @@ python skill/agentzero/scripts/agentzero.py schema shop.sqlite
 python skill/build_zip.py   # dist/agentzero-skill.zip, ready to upload
 ```
 
+## Website
+
+`web/` is a page where visitors ask a made-up sample shop questions in plain English and see the SQL
+and the answer. It runs on Vercel's free plan with a free Gemini key. How it works and how to put it
+online: [docs/WEBSITE.md](docs/WEBSITE.md).
+
 ## Project layout
 
 ```
 src/agentzero/   the agent package (cli, config; more each day)
 skill/agentzero/ the same agent as an AI assistant skill (SKILL.md + scripts)
+web/             the website's pages
+api/             the website's question server on Vercel, and the sample shop
 tests/           pytest tests, run by CI on every PR
 data/            benchmark databases (downloaded, not committed)
 runs/            results of each eval run (not committed)

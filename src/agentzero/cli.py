@@ -70,6 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
     mem.add_argument("--clear", action="store_true", help="forget everything")
     ls = sub.add_parser("lessons", help="list the lessons the agent has learned")
     ls.add_argument("--clear", action="store_true", help="delete all lessons and start over")
+    wb = sub.add_parser("web", help="run the website on this computer (needs GEMINI_API_KEY)")
+    wb.add_argument("--port", type=int, default=8000)
     sub.add_parser("doctor", help="check Python, data and AI provider setup, with fixes")
     llm = sub.add_parser("llm", help="send one prompt to the configured model and show the answer")
     llm.add_argument("prompt", help="the text to send")
@@ -577,6 +579,14 @@ def cmd_doctor() -> int:
     return 0 if all(c.ok for c in checks) else 1
 
 
+def cmd_web(port: int) -> int:
+    from agentzero.web import serve
+
+    load_settings()  # reads .env, where the key is
+    serve(port)
+    return 0
+
+
 def cmd_info() -> int:
     s = load_settings()
     print(f"provider: {s.provider}")
@@ -661,6 +671,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_memory(args.clear)
     if args.command == "lessons":
         return cmd_lessons(args.clear)
+    if args.command == "web":
+        return cmd_web(args.port)
     if args.command == "doctor":
         return cmd_doctor()
     if args.command == "llm":

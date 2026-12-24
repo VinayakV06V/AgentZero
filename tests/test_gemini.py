@@ -135,3 +135,12 @@ def test_eval_says_when_the_score_is_not_final(data, web, capsys):
     assert main(["eval"]) == 0
     out = capsys.readouterr().out
     assert "no answer from the model for" in out and "used up" in out
+
+
+def test_gives_up_when_the_wait_is_too_long_for_a_visitor(web):
+    web[0].append((429, TOO_FAST))
+    waits = []
+    quick = GeminiProvider("secret", min_gap_s=0, sleep=waits.append, tries=2, max_wait_s=5)
+    with pytest.raises(LLMError, match="slow down"):
+        quick.complete("m", "", "hi", 50)
+    assert waits == [] and len(web[1]) == 1
