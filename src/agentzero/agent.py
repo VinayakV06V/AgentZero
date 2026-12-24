@@ -1,16 +1,18 @@
 """The SQL agent: English question + database in, one SQLite query out.
 
-This is the baseline: no lessons yet. The `lessons` argument is already here so the
-learning loop can plug in later without changing how the agent is called.
+With `repairs` above 0 the agent also runs its query. If SQLite reports an error, the agent
+is shown its own SQL and the error message and may try again. It never sees the correct answer.
 """
 
 from __future__ import annotations
 
 import re
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
 from agentzero.data import get_schema
+from agentzero.grader import QueryTimeout, run_query
 from agentzero.llm import LLM
 
 SYSTEM_PROMPT = (
@@ -26,6 +28,8 @@ class AgentAnswer:
     sql: str  # the query we will run
     prompt: str  # exactly what was sent, kept for debugging and the dashboard
     raw: str  # the model's full reply
+    first_sql: str = ""  # the query before self-repair, "" if nothing was repaired
+    repairs: int = 0  # how many times the model was asked to fix its query
 
 
 def build_prompt(
@@ -51,6 +55,29 @@ def build_prompt(
     parts.append(f"### Question\n{question}")
     parts.append("### SQL")
     return "\n\n".join(parts)
+
+
+def build_repair_prompt(prompt: str, sql: str, error: str) -> str:
+    """The original prompt again, plus the query that failed and SQLite's error message."""
+    task = prompt.removesuffix("### SQL").rstrip()
+    return "\n\n".join([
+        task,
+        f"### Your last query\n{sql or '(no query)'}",
+        f"### It failed with this error\n{error}",
+        "Fix the query. Check every table and column name against the schema.",
+        "### SQL",
+    ])
+
+
+def query_error(db_path: Path, sql: str) -> str:
+    """Why the query does not run, or "" if it does. Wrong rows are not an error."""
+    if not sql.strip():
+        return "the reply had no SQL query in it"
+    try:
+        run_query(db_path, sql)
+    except (sqlite3.Error, QueryTimeout) as err:
+        return str(err)
+    return ""
 
 
 _FENCED = re.compile(r"```(?:sql|sqlite)?\s*\n?(.*?)```", re.DOTALL | re.IGNORECASE)
@@ -98,8 +125,9 @@ def extract_sql(reply: str) -> str:
 
 
 class SQLAgent:
-    def __init__(self, llm: LLM):
+    def __init__(self, llm: LLM, repairs: int = 0):
         self.llm = llm
+        self.repairs = repairs  # most fixes to ask for when a query fails; 0 = never run it
 
     def answer(
         self,
@@ -110,4 +138,21 @@ class SQLAgent:
     ) -> AgentAnswer:
         prompt = build_prompt(question, get_schema(db_path), lessons, examples)
         raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
-        return AgentAnswer(sql=extract_sql(raw), prompt=prompt, raw=raw)
+        answer = AgentAnswer(sql=extract_sql(raw), prompt=prompt, raw=raw)
+        return self._repair(answer, db_path) if self.repairs else answer
+
+    def _repair(self, answer: AgentAnswer, db_path: Path) -> AgentAnswer:
+        """Ask for a fix while the query fails, at most `self.repairs` times."""
+        task, first_sql = answer.prompt, answer.sql
+        for attempt in range(1, self.repairs + 1):
+            error = query_error(db_path, answer.sql)
+            if not error:
+                break
+            prompt = build_repair_prompt(task, answer.sql, error)
+            raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
+            sql = extract_sql(raw)
+            stuck = sql == answer.sql  # same query again: asking once more changes nothing
+            answer = AgentAnswer(sql, prompt, raw, first_sql=first_sql, repairs=attempt)
+            if stuck:
+                break
+        return answer

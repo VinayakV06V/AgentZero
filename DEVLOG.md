@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-24: self-repair for failed SQL
+- `eval --repair` / `ask --repair`: the agent runs its query (read-only). If SQLite gives an error,
+  a timeout, or there is no SQL at all, the agent sees its own query and the error message and
+  tries again, at most twice. It stops early if it writes the same query again.
+- It never sees the correct SQL or whether the rows are right, so wrong rows are not repaired.
+- `eval --repair` prints the score with and without repair from one run. `results.json` records
+  `first_sql` and `repairs` for each question.
+- Off by default until it is measured on the laptop against the fair baseline of 44/60.
+
 ## 2026-12-24: bug check
 Skill (version 1.1.1, needs a new zip):
 - Files are safe: `demo_db.py` and `export` refuse to replace a file that is not theirs, and

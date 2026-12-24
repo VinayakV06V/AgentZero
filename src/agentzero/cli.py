@@ -6,6 +6,8 @@ from pathlib import Path
 from agentzero import __version__
 from agentzero.config import load_settings
 
+MAX_REPAIRS = 2  # with --repair: how many fixes to ask for per question
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agentzero", description=__doc__)
@@ -26,6 +28,9 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument(
         "--examples", action="store_true", help="show the agent 3 similar solved questions"
     )
+    ask.add_argument(
+        "--repair", action="store_true", help="let the agent fix its SQL when the query fails"
+    )
     ev = sub.add_parser("eval", help="run the agent on all test questions and show the score")
     ev.add_argument(
         "--split", choices=("test", "train"), default="test", help="which questions to use"
@@ -38,6 +43,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ev.add_argument(
         "--examples", action="store_true", help="show each question similar solved ones from memory"
+    )
+    ev.add_argument(
+        "--repair", action="store_true", help="let the agent fix its SQL when a query fails"
     )
     ev.add_argument("--top-k", type=int, default=3, help="lessons/examples per question")
     rf = sub.add_parser("reflect", help="turn failed training questions into lessons")
@@ -131,6 +139,7 @@ def cmd_ask(
     example: str | None,
     use_lessons: bool = False,
     use_examples: bool = False,
+    repair: bool = False,
 ) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, db_file, load_examples
@@ -171,7 +180,8 @@ def cmd_ask(
     try:
         llm = make_llm(s)
         pairs = [(e.question, e.gold_sql) for e in shown] or None
-        result = SQLAgent(llm).answer(question, db_path, lessons, pairs)
+        agent = SQLAgent(llm, repairs=MAX_REPAIRS if repair else 0)
+        result = agent.answer(question, db_path, lessons, pairs)
     except LLMError as err:
         print(f"error: {err}")
         return 1
@@ -184,6 +194,9 @@ def cmd_ask(
         print(f"examples:    {len(shown)} similar solved question(s)")
         for e in shown:
             print(f"  - [{e.id}] {e.question}")
+    if result.repairs:
+        print(f"first try:   {result.first_sql}")
+        print(f"repairs:     {result.repairs}")
     print(f"agent SQL:   {result.sql}")
     if gold:
         from agentzero.grader import grade
@@ -205,10 +218,11 @@ def cmd_eval(
     use_lessons: bool = False,
     top_k: int = 3,
     use_examples: bool = False,
+    repair: bool = False,
 ) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
-    from agentzero.evaluate import format_summary, run_eval, save_run, summarize
+    from agentzero.evaluate import format_repairs, format_summary, run_eval, save_run, summarize
     from agentzero.llm import LLMError, make_llm
 
     s = load_settings()
@@ -255,22 +269,30 @@ def cmd_eval(
         print(f"with up to {top_k} of {n_lessons} lesson(s) per question")
     if use_examples:
         print(f"with up to {top_k} similar solved question(s) from {n_memory} in memory")
+    if repair:
+        print(f"with self-repair: up to {MAX_REPAIRS} fixes when a query fails")
     print()
 
     def show(i: int, r) -> None:
         mark = "PASS" if r.passed else f"FAIL ({r.status})"
-        print(f"[{i:>3}/{len(chosen)}] {mark:<20} {r.id}  {r.seconds:.1f}s")
+        note = f"  repairs: {r.repairs}" if r.repairs else ""
+        print(f"[{i:>3}/{len(chosen)}] {mark:<20} {r.id}  {r.seconds:.1f}s{note}")
 
+    agent = SQLAgent(llm, repairs=MAX_REPAIRS if repair else 0)
     results = run_eval(
-        SQLAgent(llm), chosen, on_result=show, pick_lessons=pick, pick_examples=pick_examples
+        agent, chosen, on_result=show, pick_lessons=pick, pick_examples=pick_examples
     )
     info = {"provider": s.provider, "model": s.model, "per_db": per_db, "seed": seed,
             "lessons": n_lessons, "memory": n_memory,
-            "top_k": top_k if (use_lessons or use_examples) else 0}
-    tag = "_".join(t for t, on in (("lessons", use_lessons), ("examples", use_examples)) if on)
+            "top_k": top_k if (use_lessons or use_examples) else 0,
+            "max_repairs": MAX_REPAIRS if repair else 0}
+    tags = (("lessons", use_lessons), ("examples", use_examples), ("repair", repair))
+    tag = "_".join(t for t, on in tags if on)
     run_dir = save_run(results, s.runs_dir, split, info, tag=tag)
     print()
     print(format_summary(summarize(results)))
+    if repair:
+        print("\n" + format_repairs(results))
     u = llm.usage
     print(f"\nmodel calls: {u.calls} (+{u.cache_hits} from cache)")
     print(f"saved: {run_dir / 'results.json'}")
@@ -605,11 +627,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "data":
         return cmd_data(args.per_db, args.seed, args.check)
     if args.command == "ask":
-        return cmd_ask(args.question, args.db, args.example, args.lessons, args.examples)
+        return cmd_ask(args.question, args.db, args.example, args.lessons, args.examples,
+                       args.repair)
     if args.command == "eval":
         return cmd_eval(
             args.split, args.limit, args.per_db, args.seed, args.lessons, args.top_k,
-            args.examples,
+            args.examples, args.repair,
         )
     if args.command == "reflect":
         return cmd_reflect(args.run)

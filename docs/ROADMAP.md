@@ -24,6 +24,7 @@ test questions** it has never seen.
 | Done | Lesson quality: keep only lessons that fix their source question (`verify`); repeatable model answers (temperature 0) | Rejected lessons show in `lessons` |
 | Done | Experience memory: practised training questions + correct SQL; 3 most similar shown as worked examples (`remember`, `eval --examples`) | Test questions never enter memory |
 | Done | Learning loop: practise a chunk of training questions, remember, score on test, repeat | `python -m agentzero learn --rounds 4` logs a score per round |
+| Built, not measured yet | Self-repair: when a query fails, the agent reads the error and fixes its SQL, at most twice (`eval --repair`) | Score with and without repair on the 60 test questions |
 | | Lesson stats: count wins/losses per lesson on later runs, retire lessons that hurt | Each lesson shows its wins and losses |
 
 ## Phase 3: make it visible
