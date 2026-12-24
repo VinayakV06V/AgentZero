@@ -22,10 +22,10 @@
   }
 </style>
 <title id="t">AgentZero learning curve</title>
-<desc id="d">Test score by round: 0 remembered: 44/60, 35 remembered: 45/60, 70 remembered: 45/60, 105 remembered: 46/60, 140 remembered: 46/60</desc>
+<desc id="d">Test score by round: 0 remembered: 44/60, 33 remembered: 44/60, 66 remembered: 45/60, 99 remembered: 43/60, 131 remembered: 44/60</desc>
 <rect class="bg" width="720" height="400" rx="8"/>
 <text class="title" x="64" y="30">Test score as the agent practises</text>
-<text class="sub" x="64" y="50">+2 of 60 test questions from round 0 to round 4 · qwen2.5-coder:7b</text>
+<text class="sub" x="64" y="50">+0 of 60 test questions from round 0 to round 4 · qwen2.5-coder:7b</text>
 <line class="grid" x1="64" x2="600" y1="344.0" y2="344.0"/>
 <text class="tick" x="56" y="348.0" text-anchor="end">50%</text>
 <line class="grid" x1="64" x2="600" y1="289.6" y2="289.6"/>
@@ -40,19 +40,19 @@
 <text class="tick" x="56" y="76.0" text-anchor="end">100%</text>
 <line class="axis" x1="64" x2="600" y1="344" y2="344"/>
 <text class="tick" x="64.0" y="364" text-anchor="middle">0</text>
-<text class="tick" x="198.0" y="364" text-anchor="middle">35</text>
-<text class="tick" x="332.0" y="364" text-anchor="middle">70</text>
-<text class="tick" x="466.0" y="364" text-anchor="middle">105</text>
-<text class="tick" x="600.0" y="364" text-anchor="middle">140</text>
+<text class="tick" x="199.0" y="364" text-anchor="middle">33</text>
+<text class="tick" x="334.0" y="364" text-anchor="middle">66</text>
+<text class="tick" x="469.1" y="364" text-anchor="middle">99</text>
+<text class="tick" x="600.0" y="364" text-anchor="middle">131</text>
 <text class="axis-name" x="332.0" y="390" text-anchor="middle">training questions remembered</text>
 <line class="base" x1="64" x2="600" y1="217.1" y2="217.1"/>
 <text class="note" x="610" y="233.1">no memory</text>
-<polyline class="line" points="64.0,217.1 198.0,208.0 332.0,208.0 466.0,198.9 600.0,198.9"/>
+<polyline class="line" points="64.0,217.1 199.0,217.1 334.0,208.0 469.1,226.1 600.0,217.1"/>
 <circle class="dot" cx="64.0" cy="217.1" r="5"><title>round 0: 0 remembered, 44/60 (73%)</title></circle>
-<circle class="dot" cx="198.0" cy="208.0" r="5"><title>round 1: 35 remembered, 45/60 (75%)</title></circle>
-<circle class="dot" cx="332.0" cy="208.0" r="5"><title>round 2: 70 remembered, 45/60 (75%)</title></circle>
-<circle class="dot" cx="466.0" cy="198.9" r="5"><title>round 3: 105 remembered, 46/60 (77%)</title></circle>
-<circle class="dot" cx="600.0" cy="198.9" r="5"><title>round 4: 140 remembered, 46/60 (77%)</title></circle>
+<circle class="dot" cx="199.0" cy="217.1" r="5"><title>round 1: 33 remembered, 44/60 (73%)</title></circle>
+<circle class="dot" cx="334.0" cy="208.0" r="5"><title>round 2: 66 remembered, 45/60 (75%)</title></circle>
+<circle class="dot" cx="469.1" cy="226.1" r="5"><title>round 3: 99 remembered, 43/60 (72%)</title></circle>
+<circle class="dot" cx="600.0" cy="217.1" r="5"><title>round 4: 131 remembered, 44/60 (73%)</title></circle>
 <text class="label" x="74.0" y="205.1">44/60 (73%)</text>
-<text class="label" x="612.0" y="202.9">46/60 (77%)</text>
+<text class="label" x="612.0" y="221.1">44/60 (73%)</text>
 </svg>

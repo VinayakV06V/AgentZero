@@ -82,8 +82,11 @@ def cmd_llm(prompt: str, no_cache: bool) -> int:
     return 0
 
 
-def load_retriever(s):
-    """The lesson retriever over data/lessons.db, or None (with a message) if there are none."""
+def load_retriever(s, hidden_ids=frozenset()):
+    """The lesson retriever over data/lessons.db, or None (with a message) if there are none.
+
+    Lessons learned from the questions in `hidden_ids` are left out.
+    """
     from agentzero.lessons import VERIFIED, LessonStore
     from agentzero.retrieve import LessonRetriever
 
@@ -95,22 +98,31 @@ def load_retriever(s):
         else:
             print("error: no lessons yet. Run `eval --split train`, then `reflect`.")
         return None
-    return LessonRetriever(lessons)
+    return LessonRetriever([les for les in lessons if les.source_id not in hidden_ids])
 
 
 def memory_path(s) -> Path:
     return s.data_dir / "memory.db"
 
 
-def load_examples_retriever(s):
-    """The worked-example retriever over data/memory.db, or None (with a message) if empty."""
+def load_examples_retriever(s, asked=()):
+    """The worked-example retriever over data/memory.db, or None (with a message) if empty.
+
+    Remembered questions with the same correct SQL as a question in `asked` are left out,
+    so the agent is never shown the answer to the question it is being tested on.
+    """
+    from agentzero.data import without_repeats
     from agentzero.memory import ExampleRetriever, ExperienceStore
 
     experiences = ExperienceStore(memory_path(s)).all()
     if not experiences:
         print("error: the memory is empty. Run `eval --split train`, then `remember`.")
         return None
-    return ExampleRetriever(experiences)
+    fair = without_repeats(experiences, asked)
+    if len(fair) < len(experiences):
+        print(f"left out {len(experiences) - len(fair)} remembered question(s) that have the same "
+              "SQL as a question being asked")
+    return ExampleRetriever(fair)
 
 
 def cmd_ask(
@@ -125,9 +137,12 @@ def cmd_ask(
     from agentzero.llm import LLMError, make_llm
 
     s = load_settings()
-    gold = None
+    gold, found = None, []
     if example:
-        found = [e for e in load_examples(s.data_dir, DEFAULT_DB_IDS) if e.id == example]
+        try:
+            found = [e for e in load_examples(s.data_dir, DEFAULT_DB_IDS) if e.id == example]
+        except FileNotFoundError:
+            pass  # same message as an unknown id: it says how to get the data
         if not found:
             print(f"error: no question with id '{example}'. Run `python -m agentzero data` first.")
             return 1
@@ -149,7 +164,7 @@ def cmd_ask(
         lessons = [les.as_text() for les in retriever.top(question)]
     shown = []
     if use_examples:
-        ex_retriever = load_examples_retriever(s)
+        ex_retriever = load_examples_retriever(s, found)
         if ex_retriever is None:
             return 1
         shown = ex_retriever.top(question, db, exclude=example or "")
@@ -209,7 +224,8 @@ def cmd_eval(
     pick = None
     n_lessons = 0
     if use_lessons:
-        retriever = load_retriever(s)
+        hidden = {e.id for e in test} if split == "test" else frozenset()
+        retriever = load_retriever(s, hidden)
         if retriever is None:
             return 1
         n_lessons = len(retriever.lessons)
@@ -220,7 +236,7 @@ def cmd_eval(
     pick_examples = None
     n_memory = 0
     if use_examples:
-        ex_retriever = load_examples_retriever(s)
+        ex_retriever = load_examples_retriever(s, test if split == "test" else ())
         if ex_retriever is None:
             return 1
         n_memory = len(ex_retriever.experiences)
@@ -326,7 +342,11 @@ def cmd_verify(again: bool) -> int:
     if not todo:
         print("nothing to check: no new lessons. (`--again` re-checks all of them)")
         return 0
-    examples = {e.id: e for e in load_examples(s.data_dir, DEFAULT_DB_IDS)}
+    try:
+        examples = {e.id: e for e in load_examples(s.data_dir, DEFAULT_DB_IDS)}
+    except FileNotFoundError:
+        print("error: no questions found. Run `python -m agentzero data` first.")
+        return 1
     try:
         agent = SQLAgent(make_llm(s))
     except LLMError as err:
@@ -356,7 +376,7 @@ def cmd_learn(rounds: int, top_k: int, per_db: int, seed: int) -> int:
     from datetime import datetime
 
     from agentzero.agent import SQLAgent
-    from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
+    from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples, without_repeats
     from agentzero.evaluate import summarize
     from agentzero.llm import LLMError, make_llm
     from agentzero.loop import chart, learn
@@ -372,6 +392,11 @@ def cmd_learn(rounds: int, top_k: int, per_db: int, seed: int) -> int:
         print("error: no questions found. Run `python -m agentzero data` first.")
         return 1
     train, test = split_examples(examples, per_db=per_db, seed=seed)
+    fair = without_repeats(train, test)
+    if len(fair) < len(train):
+        print(f"left out {len(train) - len(fair)} training question(s) that have the same SQL as "
+              "a test question")
+    train = fair
     try:
         llm = make_llm(s)
     except LLMError as err:
@@ -528,7 +553,13 @@ def cmd_info() -> int:
 
 
 def cmd_data(per_db: int, seed: int, check: bool = False) -> int:
-    from agentzero.data import DEFAULT_DB_IDS, download_spider, load_examples, split_examples
+    from agentzero.data import (
+        DEFAULT_DB_IDS,
+        download_spider,
+        load_examples,
+        split_examples,
+        without_repeats,
+    )
 
     s = load_settings()
     fetched = download_spider(s.data_dir)
@@ -540,6 +571,10 @@ def cmd_data(per_db: int, seed: int, check: bool = False) -> int:
         n_tr = sum(e.db_id == db_id for e in train)
         n_te = sum(e.db_id == db_id for e in test)
         print(f"  {db_id:<30} {n_tr:>3} train  {n_te:>3} test")
+    fair = without_repeats(train, test)
+    answered = len(test) - len(without_repeats(test, train))
+    print(f"{len(train) - len(fair)} train question(s) have the same SQL as a test question "
+          f"({answered} test question(s) affected); `learn` and `eval --examples` leave them out")
     print("example question:", train[0].question)
     print("its correct SQL: ", train[0].gold_sql)
     if check:
@@ -550,16 +585,15 @@ def cmd_data(per_db: int, seed: int, check: bool = False) -> int:
 def check_gold_sql(examples) -> int:
     import sqlite3
 
+    from agentzero.grader import QueryTimeout, run_query
+
     failed = 0
     for ex in examples:
-        con = sqlite3.connect(f"file:{ex.db_path}?mode=ro", uri=True)
         try:
-            con.execute(ex.gold_sql).fetchall()
-        except sqlite3.Error as err:
+            run_query(ex.db_path, ex.gold_sql)  # exactly how the grader will run it
+        except (sqlite3.Error, QueryTimeout) as err:
             failed += 1
             print(f"  FAILED {ex.id}: {err}")
-        finally:
-            con.close()
     print(f"correct SQL runs on its database: {len(examples) - failed}/{len(examples)}")
     return 1 if failed else 0
 

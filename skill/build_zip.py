@@ -16,14 +16,15 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent / "agentzero"
 DIST = Path(__file__).resolve().parent.parent / "dist"
 SKIP_DIRS = {"__pycache__", ".pytest_cache", ".ruff_cache"}
-SKIP_SUFFIXES = {".pyc", ".sqlite", ".db"}
+SKIP_SUFFIXES = {".pyc", ".sqlite", ".sqlite3", ".db"}
+SKIP_NAMES = {"agentzero-memory.json"}  # someone's saved questions
 LINK = re.compile(r"https?://", re.IGNORECASE)
 
 
 def files(root: Path = SKILL) -> list[Path]:
     return sorted(p for p in root.rglob("*") if p.is_file()
                   and not SKIP_DIRS.intersection(p.relative_to(root).parts)
-                  and p.suffix not in SKIP_SUFFIXES)
+                  and p.suffix not in SKIP_SUFFIXES and p.name not in SKIP_NAMES)
 
 
 def problems(root: Path = SKILL) -> list[str]:

@@ -2,7 +2,7 @@
 name: agentzero
 description: Answer plain-English questions about a SQLite database by writing and safely running SQL, and remember confirmed answers so similar questions get easier over time. Use when the user asks a question about data in a .sqlite, .sqlite3 or .db file, or wants a SQL query written for one.
 summary: A SQL analyst for your SQLite files that reads the schema, runs only read-only queries, and learns from every answer you confirm.
-version: 1.1.0
+version: 1.1.1
 tags: [sql, sqlite, data-analysis, text-to-sql, memory]
 keywords: [sqlite, sql, query, database, analytics, text-to-sql]
 use_cases:
@@ -19,7 +19,7 @@ memory of answers the user confirmed. Run it with `python` (or `python3`); it ne
 and nothing else.
 
 What this skill does:
-1. Reads a database's tables, columns, keys and a few sample rows (`schema`).
+1. Reads a database's tables, views, columns, keys and a few sample rows (`schema`).
 2. Runs SQL **read-only**: SELECT/WITH only, one statement, writes blocked, 10 second limit,
    50 rows shown (`query`).
 3. Remembers questions with their confirmed SQL, plus facts about each database, and finds the
@@ -68,8 +68,10 @@ What this skill does:
 - `python scripts/agentzero.py memory [PATH]`: list what is remembered (all databases, or one).
 - `python scripts/agentzero.py forget ID`: delete a remembered answer (`12`) or note (`n12`).
 - `python scripts/agentzero.py export [FILE]` / `import FILE`: save the whole memory to one
-  JSON file (default `agentzero-memory.json`) and load it back. Loading twice adds nothing twice.
+  JSON file (default `agentzero-memory.json`) and load it back. Loading twice adds nothing twice, and
+  an older file never replaces a newer answer. `export` refuses to overwrite any other kind of file.
 - `python scripts/demo_db.py [PATH]`: make a small made-up shop database to try the skill on.
+  It refuses to replace a file that already exists.
 - Add `--memory FILE` before the command to keep a separate memory (default
   `~/.agentzero/memory.sqlite`). Memory is matched by the database's file name.
 

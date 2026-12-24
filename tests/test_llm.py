@@ -1,5 +1,7 @@
+import io
 import json
 import threading
+import urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace as NS
 
@@ -183,3 +185,29 @@ def test_llm_command_with_fake_provider(monkeypatch, tmp_path, capsys):
     assert "SELECT 1" in first and "fake API" in first
     assert main(["llm", "hello"]) == 0
     assert "cache (free)" in capsys.readouterr().out
+
+
+def test_provider_errors_become_llm_errors():
+    """A rate limit or a missing key must fail one question, not crash a whole run."""
+    class RateLimit(Exception):
+        pass
+
+    def fail(**kwargs):
+        raise RateLimit("slow down")
+
+    anthropic = AnthropicProvider(NS(messages=NS(create=fail), beta=NS(messages=NS(create=fail))))
+    openai = OpenAIProvider(NS(chat=NS(completions=NS(create=fail))))
+    anthropic.errors = openai.errors = (RateLimit,)
+    for provider in (anthropic, openai):
+        with pytest.raises(LLMError, match="slow down"):
+            provider.complete("some-model", "", "hi", 100)
+
+
+def test_ollama_missing_model_says_so(monkeypatch):
+    def missing(*args, **kwargs):
+        raise urllib.error.HTTPError("u", 404, "Not Found", {}, io.BytesIO(
+            b'{"error": "model \'x\' not found"}'))
+
+    monkeypatch.setattr("urllib.request.urlopen", missing)
+    with pytest.raises(LLMError, match="model 'x' not found"):
+        OllamaProvider().complete("x", "", "hi", 100)

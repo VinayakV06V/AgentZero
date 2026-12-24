@@ -1,14 +1,14 @@
 # AgentZero
 
-**A self-learning text-to-SQL agent that gets better from its own mistakes, with no fine-tuning.**
+**A text-to-SQL agent built to learn from its own mistakes, with no fine-tuning.**
 
 Most LLM agents run the same prompt every time and repeat the same errors. AgentZero keeps a
 *lesson memory*: when a query fails, it writes a short rule ("when a question says *per customer*,
 GROUP BY customer_id"), checks that the rule actually fixes the failure, and reuses the most
 relevant rules on later questions. Every lesson is inspectable in a dashboard.
 
-> Status: the learning loop works. Test score goes from 44/60 (73%) with an empty memory to
-> 46/60 (77%) after practising all 140 training questions. Next: a dashboard. See the
+> Status: the learning loop runs, but memory does not raise the score yet: 44/60 (73%) with an empty
+> memory and 44/60 after practising 131 questions. Next: make memory help, then a dashboard. See the
 > [roadmap](docs/ROADMAP.md).
 >
 > **Now on Agensi:** AgentZero is also a ready-made skill for AI assistants.
@@ -55,28 +55,31 @@ Question ──► Agent writes SQL ──► Grader ──► Run log ──►
 
 ## Results
 
-![Learning curve: test score rises from 44/60 to 46/60 as the agent remembers more practised questions](docs/learning-curve.svg)
+![Learning curve: the test score stays between 43/60 and 45/60 as the agent remembers more practised questions](docs/learning-curve.svg)
 
-The agent starts with an empty memory and takes the 60-question test (round 0). Then, in each of
-4 rounds, it practises 35 new training questions, remembers each one with its correct SQL, and
-takes the test again. On every test question it is shown the 3 most similar questions it has
-practised. It never sees a test answer.
+**So far, memory makes no real difference.** The agent starts with an empty memory and takes the
+60-question test (round 0). Then, in each of 4 rounds, it practises about 33 new training questions,
+remembers each one with its correct SQL, and takes the test again. On every test question it is
+shown the 3 most similar questions it has practised.
 
 | Round | Remembered | Practice right | Test score |
 | --- | --- | --- | --- |
 | 0 | 0 | - | 44/60 (73%) |
-| 1 | 35 | 26/35 | 45/60 (75%) |
-| 2 | 70 | 30/35 | 45/60 (75%) |
-| 3 | 105 | 21/35 | 46/60 (77%) |
-| 4 | 140 | 26/35 | 46/60 (77%) |
+| 1 | 33 | 23/33 | 44/60 (73%) |
+| 2 | 66 | 25/33 | 45/60 (75%) |
+| 3 | 99 | 19/33 | 43/60 (72%) |
+| 4 | 131 | 25/32 | 44/60 (73%) |
 
-qwen2.5-coder:7b via Ollama, temperature 0, 2026-12-22. The score never drops as memory grows.
-Numbers: [docs/results/learning-curve.json](docs/results/learning-curve.json). Redraw the chart
-from your own run with `python -m agentzero learn` and then `python -m agentzero plot`.
+qwen2.5-coder:7b via Ollama, temperature 0, 2026-12-24. Numbers:
+[docs/results/learning-curve.json](docs/results/learning-curve.json). Redraw the chart from your own
+run with `python -m agentzero learn` and then `python -m agentzero plot`.
 
-What did not help: short "when X, do Y" rules written from failures. Even after keeping only the
-rules that fixed their own question, they scored 43/60, below the 44/60 baseline. Worked examples
-transfer better than rules for a 7B model.
+**Correction:** an earlier version of this page showed 44/60 rising to 46/60. In that run, 9 of the 60
+test questions had a practice question with the same SQL in other words, so the agent could be shown
+their answers. `learn` now leaves such questions out, and the gain is gone.
+
+Short "when X, do Y" rules written from failures did not help either: 43/60, even after keeping only
+the rules that fixed their own question.
 
 ## Quick start
 

@@ -1,10 +1,11 @@
 import json
+from dataclasses import replace
 
 import pytest
 
 from agentzero.agent import AgentAnswer, build_prompt
 from agentzero.cli import main
-from agentzero.data import download_spider, load_examples
+from agentzero.data import download_spider, load_examples, split_examples, without_repeats
 from agentzero.evaluate import QuestionResult, run_eval, save_run
 from agentzero.memory import ExampleRetriever, Experience, ExperienceStore
 
@@ -146,3 +147,29 @@ def test_train_remember_memory_then_eval_and_ask_with_examples(cli_env, tmp_path
 
     assert main(["memory", "--clear"]) == 0
     assert "forgot" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- fair test: no repeated questions
+
+
+def test_repeats_of_test_questions_are_left_out(examples):
+    test = [examples[0]]  # SELECT count(*) FROM product
+    twin = replace(examples[1], question="Count the products.", gold_sql="select COUNT( * )\nfrom product;")
+    other_db = replace(twin, db_id="zoo")
+    assert without_repeats([twin, other_db, examples[2]], test) == [other_db, examples[2]]
+
+
+def test_eval_never_shows_the_sql_of_a_test_question(cli_env, tmp_path, capsys):
+    """Memory made with another seed, or a rewording of a test question, must not leak."""
+    _, test = split_examples(load_examples(tmp_path / "data", ("shop", "zoo")))
+    store = ExperienceStore(tmp_path / "data" / "memory.db")
+    for ex in test:
+        for id_ in (ex.id, ex.id + "-reworded"):
+            store.remember(QuestionResult(id_, ex.db_id, ex.question, ex.gold_sql, "", "pass"))
+    assert main(["eval", "--examples"]) == 0
+    assert "left out" in capsys.readouterr().out
+    (path,) = cli_env.glob("*_test_examples/results.json")
+    assert all(r["examples_used"] == [] for r in json.loads(path.read_text())["results"])
+
+    assert main(["ask", "--example", test[0].id, "--examples"]) == 0
+    assert test[0].id + "-reworded" not in capsys.readouterr().out

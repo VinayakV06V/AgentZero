@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import sqlite3
 import urllib.request
 from collections import defaultdict
@@ -143,9 +144,29 @@ def split_examples(
     return train, test
 
 
+def without_repeats(items: list, test: list[Example]) -> list:
+    """Leave out the items whose database and correct SQL are the same as a test question's.
+
+    Spider asks many questions twice in different words, with the same SQL. If one is in
+    train and the other in test, showing the first gives away the answer to the second.
+    Works on anything with `db_id` and `gold_sql` (questions and remembered experiences).
+    """
+
+    def key(item):
+        return item.db_id, re.sub(r"[\s;]+", "", item.gold_sql).lower()
+
+    answers = {key(ex) for ex in test}
+    return [item for item in items if key(item) not in answers]
+
+
+def open_readonly(db_path: Path) -> sqlite3.Connection:
+    """Open a database that cannot be changed. as_uri() escapes %, # and ? in the path."""
+    return sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
+
+
 def get_schema(db_path: Path) -> str:
     """Return the CREATE TABLE statements of a database: the table layout the agent sees."""
-    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    con = open_readonly(db_path)
     try:
         rows = con.execute(
             "SELECT sql FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL "

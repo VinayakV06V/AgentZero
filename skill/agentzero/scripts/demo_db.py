@@ -26,8 +26,8 @@ PRODUCTS = [("Notebook", "stationery", 60), ("Gel pen", "stationery", 25),
 
 
 def build(path: Path) -> Path:
-    if path.exists():
-        path.unlink()
+    if path.exists():  # it may be the user's own database: never replace it
+        raise FileExistsError(f"{path} already exists and was not touched. Choose another name.")
     rng = random.Random(7)
     conn = sqlite3.connect(path)
     conn.executescript("""
@@ -63,4 +63,8 @@ def build(path: Path) -> Path:
 
 if __name__ == "__main__":
     target = Path(sys.argv[1] if len(sys.argv) > 1 else "shop.sqlite")
-    print(f"made {build(target)}")
+    try:
+        print(f"made {build(target)}")
+    except FileExistsError as err:
+        print(f"error: {err}")
+        sys.exit(1)

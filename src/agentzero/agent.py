@@ -58,6 +58,29 @@ _FENCED = re.compile(r"```(?:sql|sqlite)?\s*\n?(.*?)```", re.DOTALL | re.IGNOREC
 # upper-case SELECT/WITH anywhere (so "we select the names" in prose is skipped).
 _LINE_START = re.compile(r"^\s*(WITH|SELECT)\b", re.IGNORECASE | re.MULTILINE)
 _UPPER_START = re.compile(r"\b(WITH|SELECT)\b")
+# The pieces of a query: quoted text (kept exactly), comments, the final ;, spaces, the rest.
+_PIECES = re.compile(
+    r"""(?P<quoted>'(?:[^']|'')*'|"(?:[^"]|"")*"|`[^`]*`|\[[^\]]*\])"""
+    r"|(?P<skip>--[^\n]*|/\*.*?\*/|\s+)|(?P<end>;)|(?P<other>.)",
+    re.DOTALL,
+)
+
+
+def one_line(sql: str) -> str:
+    """The first statement on one line with single spaces, without comments.
+
+    Text in quotes is data, so a `;`, `--` or double space inside it is left alone.
+    """
+    out = []
+    for piece in _PIECES.finditer(sql):
+        if piece["end"]:
+            break
+        if piece["skip"]:
+            if out and out[-1] != " ":
+                out.append(" ")
+        else:
+            out.append(piece[0])
+    return "".join(out).strip()
 
 
 def extract_sql(reply: str) -> str:
@@ -71,10 +94,7 @@ def extract_sql(reply: str) -> str:
     start = _LINE_START.search(text) or _UPPER_START.search(text)
     if start:
         text = text[start.start() :]
-    sql = text.strip()
-    if ";" in sql:
-        sql = sql.split(";", 1)[0]
-    return " ".join(sql.split())  # one line, single spaces
+    return one_line(text)
 
 
 class SQLAgent:

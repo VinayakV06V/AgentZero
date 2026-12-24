@@ -14,6 +14,8 @@ python scripts/agentzero.py query shop.sqlite "SELECT city, COUNT(*) FROM custom
 ## Safety
 - The database is opened read-only, and a SQLite authorizer allows only reading. INSERT, UPDATE,
   DELETE, DROP, ATTACH, PRAGMA and extension loading are all refused, even inside a WITH query.
+- Your files are never overwritten: `export` and the demo script refuse to replace a file that is
+  not theirs, and `--memory` refuses a normal database.
 - One statement per call. A query running longer than 10 seconds is stopped (`--timeout`).
 - At most 50 rows are printed (`--limit`).
 
@@ -31,7 +33,8 @@ python scripts/agentzero.py query shop.sqlite "SELECT city, COUNT(*) FROM custom
 - `python scripts/agentzero.py export agentzero-memory.json` saves everything to one small JSON file.
   In a chat app the assistant offers this file for you to download.
 - Next time, attach `agentzero-memory.json` together with your database. The assistant runs
-  `import` and the memory is back. Importing the same file twice adds nothing twice.
+  `import` and the memory is back. Importing the same file twice adds nothing twice,
+  and an older file never replaces an answer you corrected later.
 - The same file moves memory to another computer or shares it with a teammate. It contains your
   questions, SQL and notes, so share it only with people who may see those.
 - Nothing is sent anywhere by the scripts. They make no network connections.

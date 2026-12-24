@@ -14,6 +14,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from agentzero.data import open_readonly
+
 PASS = "pass"
 WRONG_ROWS = "wrong_rows"
 SQL_ERROR = "sql_error"
@@ -39,12 +41,26 @@ class QueryTimeout(Exception):
     pass
 
 
+# What a query may do: read tables, call functions, recurse (WITH RECURSIVE). A read-only
+# connection is not enough: ATTACH and VACUUM INTO can still create new files.
+_ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION,
+            sqlite3.SQLITE_RECURSIVE}
+
+
+def _guard(action, *_):
+    return sqlite3.SQLITE_OK if action in _ALLOWED else sqlite3.SQLITE_DENY
+
+
 def run_query(db_path: Path, sql: str, timeout_s: float = 5.0) -> list[tuple]:
     """Run one query on a read-only connection and return all rows.
 
-    Read-only means a bad query (DELETE, DROP...) can never change the database.
+    Read-only means a bad query (DELETE, DROP...) can never change the database, and the
+    guard refuses everything except reading.
     """
-    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    con = open_readonly(db_path)
+    con.set_authorizer(_guard)
+    # some Spider databases hold names that are not valid UTF-8
+    con.text_factory = lambda raw: raw.decode("utf-8", errors="replace")
     deadline = time.monotonic() + timeout_s
     # SQLite calls this every 10k steps; returning non-zero aborts the query.
     con.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
@@ -74,6 +90,16 @@ def _norm_rows(rows: list[tuple]) -> list[tuple]:
 
 
 _ORDER_BY = re.compile(r"\border\s+by\b", re.IGNORECASE)
+_QUOTED = re.compile(r"""'(?:[^']|'')*'|"(?:[^"]|"")*\"""")
+_BRACKETS = re.compile(r"\([^()]*\)")
+
+
+def is_ordered(sql: str) -> bool:
+    """True if the whole query has an ORDER BY (one inside a subquery does not order the answer)."""
+    sql, inner = _QUOTED.sub("x", sql), None
+    while sql != inner:  # remove brackets from the inside out
+        inner, sql = sql, _BRACKETS.sub(" ", sql)
+    return bool(_ORDER_BY.search(sql))
 
 
 def rows_match(expected: list[tuple], got: list[tuple], ordered: bool) -> bool:
@@ -98,7 +124,7 @@ def grade(pred_sql: str, gold_sql: str, db_path: Path, timeout_s: float = 5.0) -
     except sqlite3.Error as err:
         return Grade(SQL_ERROR, f"{type(err).__name__}: {err}")
 
-    ordered = bool(_ORDER_BY.search(gold_sql))
+    ordered = is_ordered(gold_sql)
     if rows_match(expected, got, ordered):
         return Grade(PASS)
 

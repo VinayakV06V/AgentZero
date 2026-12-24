@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -57,6 +58,7 @@ class AnthropicProvider:
     """Claude, through the official `anthropic` SDK (pip install -e ".[anthropic]")."""
 
     name = "anthropic"
+    errors: tuple = ()  # what the SDK raises (bad key, rate limit, no network)
 
     # Models that accept server-side refusal fallbacks: if the model declines,
     # the API retries the same request on a fallback model inside the same call.
@@ -70,8 +72,13 @@ class AnthropicProvider:
                 import anthropic
             except ImportError as err:  # pragma: no cover - depends on install
                 raise LLMError('Install the SDK first: pip install -e ".[anthropic]"') from err
-            # Reads ANTHROPIC_API_KEY (or an `ant auth login` profile) from the environment.
-            client = anthropic.Anthropic()
+            # the SDK reports a missing key as a TypeError, on the first call
+            self.errors = (anthropic.AnthropicError, TypeError)
+            try:
+                # Reads ANTHROPIC_API_KEY (or an `ant auth login` profile) from the environment.
+                client = anthropic.Anthropic()
+            except self.errors as err:  # no API key
+                raise LLMError(str(err)) from err
         self.client = client
 
     def complete(self, model: str, system: str, prompt: str, max_tokens: int) -> Completion:
@@ -83,12 +90,15 @@ class AnthropicProvider:
         if system:
             kwargs["system"] = system
 
-        if model in self.FALLBACK_MODELS:
-            response = self.client.beta.messages.create(
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
-            )
-        else:
-            response = self.client.messages.create(**kwargs)
+        try:
+            if model in self.FALLBACK_MODELS:
+                response = self.client.beta.messages.create(
+                    betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
+                )
+            else:
+                response = self.client.messages.create(**kwargs)
+        except self.errors as err:
+            raise LLMError(f"Anthropic: {err}") from err
 
         if response.stop_reason == "refusal":
             raise LLMError("The model declined to answer this prompt.")
@@ -100,6 +110,7 @@ class OpenAIProvider:
     """GPT models, through the official `openai` SDK (pip install -e ".[openai]")."""
 
     name = "openai"
+    errors: tuple = ()  # what the SDK raises
 
     def __init__(self, client=None):
         if client is None:
@@ -107,15 +118,22 @@ class OpenAIProvider:
                 import openai
             except ImportError as err:  # pragma: no cover - depends on install
                 raise LLMError('Install the SDK first: pip install -e ".[openai]"') from err
-            client = openai.OpenAI()  # reads OPENAI_API_KEY
+            self.errors = (openai.OpenAIError,)
+            try:
+                client = openai.OpenAI()  # reads OPENAI_API_KEY
+            except self.errors as err:  # no API key
+                raise LLMError(str(err)) from err
         self.client = client
 
     def complete(self, model: str, system: str, prompt: str, max_tokens: int) -> Completion:
         messages = [{"role": "system", "content": system}] if system else []
         messages.append({"role": "user", "content": prompt})
-        response = self.client.chat.completions.create(
-            model=model, messages=messages, max_completion_tokens=max_tokens
-        )
+        try:
+            response = self.client.chat.completions.create(
+                model=model, messages=messages, max_completion_tokens=max_tokens
+            )
+        except self.errors as err:
+            raise LLMError(f"OpenAI: {err}") from err
         usage = response.usage
         return Completion(
             response.choices[0].message.content or "",
@@ -151,6 +169,9 @@ class OllamaProvider:
         try:
             with urllib.request.urlopen(req, timeout=600) as resp:
                 data = json.loads(resp.read())
+        except urllib.error.HTTPError as err:  # Ollama answered, but with an error
+            reason = err.read().decode("utf-8", errors="replace").strip() or err.reason
+            raise LLMError(f"Ollama error {err.code}: {reason}") from err
         except OSError as err:
             raise LLMError(f"Could not reach Ollama at {self.url}. Is it running?") from err
         return Completion(

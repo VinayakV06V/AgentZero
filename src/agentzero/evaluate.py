@@ -11,6 +11,7 @@ The score on the test questions before any learning is the baseline. Later runs
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -19,10 +20,11 @@ from datetime import datetime
 from pathlib import Path
 
 from agentzero.data import Example
-from agentzero.grader import grade
+from agentzero.grader import QueryTimeout, grade
 from agentzero.llm import LLMError
 
 LLM_ERROR = "llm_error"  # the model call itself failed, so there is no SQL to grade
+GOLD_ERROR = "gold_error"  # the correct SQL did not run: a data problem, not the agent's
 
 
 @dataclass
@@ -34,7 +36,7 @@ class QuestionResult:
     question: str
     gold_sql: str
     agent_sql: str
-    status: str  # "pass", "wrong_rows", "sql_error", "timeout", "empty" or "llm_error"
+    status: str  # "pass", "wrong_rows", "sql_error", "timeout", "empty", "llm_error", "gold_error"
     detail: str = ""
     seconds: float = 0.0
     lessons_used: list[str] = field(default_factory=list)  # lessons shown in the prompt
@@ -61,6 +63,7 @@ def run_eval(
     results = []
     for i, ex in enumerate(examples, start=1):
         start = time.perf_counter()
+        sql = ""
         if pick_lessons:
             lessons = pick_lessons(ex)
         shown = pick_examples(ex) if pick_examples else []
@@ -74,7 +77,9 @@ def run_eval(
             g = grade(sql, ex.gold_sql, ex.db_path)
             status, detail = g.status, g.detail
         except LLMError as err:
-            sql, status, detail = "", LLM_ERROR, str(err)
+            status, detail = LLM_ERROR, str(err)
+        except (sqlite3.Error, QueryTimeout) as err:  # one bad question must not lose the run
+            status, detail = GOLD_ERROR, str(err)
         result = QuestionResult(
             id=ex.id,
             db_id=ex.db_id,

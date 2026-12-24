@@ -1,5 +1,27 @@
 # Dev log
 
+## 2026-12-24: bug check
+Skill (version 1.1.1, needs a new zip):
+- Files are safe: `demo_db.py` and `export` refuse to replace a file that is not theirs, and
+  `--memory` refuses a normal database. Before, the demo deleted any existing `shop.sqlite`.
+- `import` keeps the newer answer when a file and the memory disagree. Exports now hold a date per answer.
+- Output is always UTF-8 (Hindi or emoji crashed it on Windows) and `similar` works in every language.
+- `schema` shows views and the real target of short foreign keys. Damaged files give a clear error.
+- `query` accepts a leading comment and `SELECT(`.
+
+Core agent:
+- `extract_sql` keeps text in quotes exactly and removes comments. Before, a comment or a `;` inside
+  quotes cut the query short.
+- The grader refuses everything except reading (ATTACH and VACUUM INTO could create files), reads
+  text that is not UTF-8, and only checks row order when the whole query has an ORDER BY.
+- Fair test: Spider asks many questions twice in other words with the same SQL. `learn`,
+  `eval --examples` and `ask --example ... --examples` no longer show the agent a remembered question
+  that has the same SQL as the question being tested. `data` prints how many there are: 9 of the 140
+  practice questions, touching 9 of the 60 test questions, so the old 46/60 was not a fair score.
+- Fair rerun on the laptop: 44 -> 44 -> 45 -> 43 -> 44 out of 60. Memory gives no gain yet. README and
+  graph corrected.
+- One broken question, a rate limit or a missing API key no longer stops a whole run.
+
 ## 2026-12-24: live on Agensi
 - The skill passed Agensi's review and is listed: [AgentZero: Ask Your SQLite Database](https://www.agensi.io/skills/agentzero-ask-your-sqlite-database).
   The README links to it.
