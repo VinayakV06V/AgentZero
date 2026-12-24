@@ -1,7 +1,7 @@
 """The SQL agent: English question + database in, one SQLite query out.
 
-This is the baseline: no lessons yet. The `lessons` argument is already here so the
-learning loop can plug in later without changing how the agent is called.
+The prompt can also hold lessons, worked examples, sample rows and answer rules. All are off
+unless asked for, so each one can be measured against the plain agent.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from agentzero.data import get_schema
+from agentzero.data import get_sample_rows, get_schema
 from agentzero.llm import LLM
 
 SYSTEM_PROMPT = (
@@ -18,6 +18,13 @@ SYSTEM_PROMPT = (
     "Given a database schema and a question, write ONE SQLite query that answers it. "
     "Use only tables and columns that exist in the schema. "
     "Reply with the query inside a ```sql code block and nothing else."
+)
+
+# Extra instructions, off by default. They come from the mistakes on practice questions:
+# the right data with an extra column, or with the columns in another order.
+ANSWER_RULES = (
+    "Return only the columns the question asks for, in the order the question mentions them. "
+    "Do not add columns that are only needed for joining, counting or sorting."
 )
 
 
@@ -33,9 +40,17 @@ def build_prompt(
     schema: str,
     lessons: list[str] | None = None,
     examples: list[tuple[str, str]] | None = None,
+    samples: str = "",
+    rules: bool = False,
 ) -> str:
-    """The prompt: schema, optional lessons, optional worked examples (question, SQL), question."""
+    """The prompt: schema, then the optional parts, then the question.
+
+    `samples` are a few rows per table, `examples` are solved questions (question, SQL).
+    `rules` adds ANSWER_RULES after the question, where a small model follows them best.
+    """
     parts = [f"### Database schema\n{schema}"]
+    if samples:
+        parts.append(f"### First rows of each table\n{samples}")
     if lessons:
         tips = "\n".join(f"- {lesson}" for lesson in lessons)
         parts.append(
@@ -49,6 +64,8 @@ def build_prompt(
             "not the exact tables, unless the schema is the same)\n" + shown
         )
     parts.append(f"### Question\n{question}")
+    if rules:
+        parts.append(f"### Which columns to return\n{ANSWER_RULES}")
     parts.append("### SQL")
     return "\n\n".join(parts)
 
@@ -98,8 +115,10 @@ def extract_sql(reply: str) -> str:
 
 
 class SQLAgent:
-    def __init__(self, llm: LLM):
+    def __init__(self, llm: LLM, rules: bool = False, samples: bool = False):
         self.llm = llm
+        self.rules = rules  # add ANSWER_RULES to the prompt
+        self.samples = samples  # show the first rows of each table
 
     def answer(
         self,
@@ -108,6 +127,9 @@ class SQLAgent:
         lessons: list[str] | None = None,
         examples: list[tuple[str, str]] | None = None,
     ) -> AgentAnswer:
-        prompt = build_prompt(question, get_schema(db_path), lessons, examples)
+        samples = get_sample_rows(db_path) if self.samples else ""
+        prompt = build_prompt(
+            question, get_schema(db_path), lessons, examples, samples, self.rules
+        )
         raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
         return AgentAnswer(sql=extract_sql(raw), prompt=prompt, raw=raw)

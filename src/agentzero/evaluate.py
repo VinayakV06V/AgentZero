@@ -15,7 +15,7 @@ import sqlite3
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 
@@ -41,6 +41,7 @@ class QuestionResult:
     seconds: float = 0.0
     lessons_used: list[str] = field(default_factory=list)  # lessons shown in the prompt
     examples_used: list[str] = field(default_factory=list)  # ids of worked examples shown
+    column_order_only: bool = False  # right data, only the columns are in another order
 
     @property
     def passed(self) -> bool:
@@ -63,7 +64,7 @@ def run_eval(
     results = []
     for i, ex in enumerate(examples, start=1):
         start = time.perf_counter()
-        sql = ""
+        sql, column_order_only = "", False
         if pick_lessons:
             lessons = pick_lessons(ex)
         shown = pick_examples(ex) if pick_examples else []
@@ -75,7 +76,7 @@ def run_eval(
                 answer = agent.answer(ex.question, ex.db_path, lessons)
             sql = answer.sql
             g = grade(sql, ex.gold_sql, ex.db_path)
-            status, detail = g.status, g.detail
+            status, detail, column_order_only = g.status, g.detail, g.column_order_only
         except LLMError as err:
             status, detail = LLM_ERROR, str(err)
         except (sqlite3.Error, QueryTimeout) as err:  # one bad question must not lose the run
@@ -91,6 +92,7 @@ def run_eval(
             seconds=round(time.perf_counter() - start, 2),
             lessons_used=list(lessons or []),
             examples_used=[e.id for e in shown],
+            column_order_only=column_order_only,
         )
         results.append(result)
         if on_result:
@@ -112,6 +114,7 @@ def summarize(results: list[QuestionResult]) -> dict:
         "total": total,
         "passed": passed,
         "score": round(passed / total, 4) if total else 0.0,
+        "passed_any_column_order": passed + sum(r.column_order_only for r in results),
         "by_db": dict(sorted(by_db.items())),
         "failures": dict(failures.most_common()),
     }
@@ -149,6 +152,8 @@ def format_summary(summary: dict) -> str:
     """The summary as a few readable lines."""
     lines = [
         f"score: {summary['passed']}/{summary['total']} ({summary['score']:.0%})",
+        (f"if column order is ignored, as Spider does: "
+         f"{summary['passed_any_column_order']}/{summary['total']}"),
         "",
         "per database:",
     ]
@@ -162,9 +167,13 @@ def format_summary(summary: dict) -> str:
 
 
 def load_run(path: Path) -> tuple[str, list[QuestionResult]]:
-    """Read a saved results.json: (split, results)."""
+    """Read a saved results.json: (split, results). Fields this version does not know are skipped."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return data["split"], [QuestionResult(**r) for r in data["results"]]
+    known = {f.name for f in fields(QuestionResult)}
+    results = [
+        QuestionResult(**{k: v for k, v in r.items() if k in known}) for r in data["results"]
+    ]
+    return data["split"], results
 
 
 def latest_run(runs_dir: Path, split: str) -> Path | None:

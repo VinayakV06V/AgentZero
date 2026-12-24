@@ -24,6 +24,10 @@ test questions** it has never seen.
 | Done | Lesson quality: keep only lessons that fix their source question (`verify`); repeatable model answers (temperature 0) | Rejected lessons show in `lessons` |
 | Done | Experience memory: practised training questions + correct SQL; 3 most similar shown as worked examples (`remember`, `eval --examples`) | Test questions never enter memory |
 | Done | Learning loop: practise a chunk of training questions, remember, score on test, repeat | `python -m agentzero learn --rounds 4` logs a score per round |
+| Done | Gemini provider with a free tier, to compare a stronger model | Practice 104/140, next to 98/140 for the 7B model; test 47/60 with rules and samples, next to 44/60 |
+| Helps Gemini, not the 7B model | Sample rows: the first rows of each table in the prompt (`eval --samples`) | 7B: 98/140 to 99/140. Gemini with the answer rules too: 104 to 109 |
+| Helps Gemini, not the 7B model | Answer rules: return only the columns asked for, in the order asked (`eval --rules`); a second score that ignores column order | 7B: 98/140 to 99/140, with sample rows 100/140. Gemini with sample rows: 104 to 109 |
+| Tried and removed | Self-repair: when a query fails, the agent reads the error and fixes its SQL, at most twice | 44/60 without and with repair; practice 98/140 to 99/140 |
 | | Lesson stats: count wins/losses per lesson on later runs, retire lessons that hurt | Each lesson shows its wins and losses |
 
 ## Phase 3: make it visible

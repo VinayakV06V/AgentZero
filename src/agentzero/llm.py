@@ -3,7 +3,7 @@
 The rest of AgentZero only calls `llm.ask(prompt)`. This module:
 
 1. checks a disk cache, so the same prompt is never paid for twice,
-2. otherwise sends the prompt to the chosen provider (Anthropic, OpenAI, Ollama, or a fake for tests),
+2. otherwise sends the prompt to the chosen provider (Anthropic, OpenAI, Gemini, Ollama, or a fake),
 3. saves the answer and counts the tokens used.
 """
 
@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass, field
@@ -142,6 +145,92 @@ class OpenAIProvider:
         )
 
 
+class GeminiProvider:
+    """Google's Gemini models over plain HTTPS. The Flash-Lite models have a free tier.
+
+    Google may use what is sent on the free tier to improve its products, and people may read
+    it: fine for the public Spider questions, not for private data.
+    """
+
+    name = "gemini"
+    URL = "https://generativelanguage.googleapis.com/v1beta/models"
+    TRIES = 5
+
+    def __init__(self, api_key: str | None = None, min_gap_s: float = 4.2, sleep=time.sleep):
+        self.api_key = api_key or os.getenv("GEMINI_API_KEY", "").strip()
+        if not self.api_key:
+            raise LLMError("GEMINI_API_KEY is not set. Add it to your .env file.")
+        self.min_gap_s = min_gap_s  # the free tier allows about 15 requests a minute
+        self.sleep = sleep
+        self.last_call = float("-inf")
+        self.out_of_quota = False  # today's free requests are used up: stop asking
+
+    def complete(self, model: str, system: str, prompt: str, max_tokens: int) -> Completion:
+        # No temperature: Google advises leaving it out for Gemini 3 models. Repeated
+        # runs still agree, because answers come from the disk cache.
+        body = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"maxOutputTokens": max_tokens},
+        }
+        if system:
+            body["systemInstruction"] = {"parts": [{"text": system}]}
+        data = self._send(model, json.dumps(body).encode())
+
+        candidate = (data.get("candidates") or [{}])[0]
+        parts = candidate.get("content", {}).get("parts", [])
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        if not text:
+            blocked = data.get("promptFeedback", {}).get("blockReason")
+            reason = blocked or candidate.get("finishReason", "no reason given")
+            raise LLMError(f"Gemini gave no answer ({reason}).")
+        usage = data.get("usageMetadata", {})
+        return Completion(
+            text,
+            usage.get("promptTokenCount", 0),
+            usage.get("candidatesTokenCount", 0) + usage.get("thoughtsTokenCount", 0),
+        )
+
+    def _send(self, model: str, body: bytes) -> dict:
+        """POST the request; wait and try again when Google is busy or we ask too fast."""
+        for attempt in range(1, self.TRIES + 1):
+            if self.out_of_quota:
+                raise LLMError("Gemini: today's free requests are used up. Try again tomorrow.")
+            wait = self.last_call + self.min_gap_s - time.monotonic()
+            if wait > 0:
+                self.sleep(wait)
+            self.last_call = time.monotonic()
+            req = urllib.request.Request(
+                f"{self.URL}/{model}:generateContent",
+                data=body,
+                headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    return json.loads(resp.read())
+            except urllib.error.HTTPError as err:
+                text = err.read().decode("utf-8", errors="replace")
+                if err.code == 429 and "PerDay" in text:
+                    self.out_of_quota = True
+                    continue
+                if err.code not in (429, 500, 503) or attempt == self.TRIES:
+                    raise LLMError(f"Gemini error {err.code}: {_google_message(text)}") from err
+                asked = re.search(r'"retryDelay":\s*"([\d.]+)s"', text)
+                self.sleep(max(float(asked[1]) if asked else 0, 5 * attempt))
+            except OSError as err:  # the connection dropped or timed out
+                if attempt == self.TRIES:
+                    raise LLMError(f"Could not reach Gemini: {err}") from err
+                self.sleep(5 * attempt)
+        raise LLMError("Gemini: today's free requests are used up. Try again tomorrow.")
+
+
+def _google_message(text: str) -> str:
+    """The readable part of a Google error reply."""
+    try:
+        return json.loads(text)["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        return text.strip()[:300] or "no details"
+
+
 class OllamaProvider:
     """A free model running on your own computer (https://ollama.com). No key needed."""
 
@@ -259,11 +348,13 @@ def make_provider(name: str, ollama_url: str = "http://localhost:11434") -> Prov
         return AnthropicProvider()
     if name == "openai":
         return OpenAIProvider()
+    if name == "gemini":
+        return GeminiProvider()
     if name == "ollama":
         return OllamaProvider(ollama_url)
     if name == "fake":
         return FakeProvider()
-    raise LLMError(f"Unknown provider '{name}'. Use anthropic, openai or ollama.")
+    raise LLMError(f"Unknown provider '{name}'. Use anthropic, openai, gemini or ollama.")
 
 
 def make_llm(settings) -> LLM:
