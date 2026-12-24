@@ -1,6 +1,6 @@
 # The website
 
-Visitors type a question about a made-up shop, and see the SQL and the answer.
+Visitors type a question about a made-up shop and see the answer. The SQL behind it opens with one click.
 
 ```
 Visitor types a question
@@ -15,17 +15,25 @@ Gemini writes the SQL (the key stays on the server)
    ▼
 SQL runs: read only, 5 seconds, 50 rows ──► fails? The page says so, no made-up answer
    ▼
-Page shows the SQL and the rows
+Page shows the answer, with the SQL behind a button, and saves it in the visitor's history
 ```
 
 | Part | Where |
 | --- | --- |
-| Pages (no build step) | `web/` |
+| Pages (no build step) | `web/index.html`, `web/site.css` |
+| Moving between pages | `web/site.js` |
+| 3D shapes | `web/scene.js` |
+| Question box | `web/ask.js` |
+| History, profile, log in | `web/pages.js`, `web/accounts.js`, `web/firebase-backend.js` |
+| Accounts on or off | `web/config.js` |
+| Who may read which history | `firestore.rules` |
 | Question server | `src/agentzero/web.py`, started on Vercel by `api/ask.py` |
 | Sample shop | `api/shop.sqlite`, made by `skill/agentzero/scripts/demo_db.py` |
 | Hosting settings | `vercel.json` |
 
 `web/vendor/three.min.js` is [three.js](https://threejs.org) 0.186.1 (MIT), cut down to the parts used.
+`web/vendor/firebase.min.js` is the [Firebase](https://firebase.google.com) 13.5.1 web library
+(Apache 2.0), cut down the same way. It loads only when accounts are on.
 
 ## Try it on your computer
 
@@ -50,6 +58,35 @@ python -m agentzero web   # http://localhost:8000
 
 The key goes into Vercel and nowhere else: never in the code, a chat or a screenshot. After changing
 it, redeploy.
+
+## Switch on accounts (Firebase, free plan)
+
+Without this step the website works for guests, and their history stays in their browser. You need no
+payment card: stay on the **Spark** plan.
+
+1. At <https://console.firebase.google.com> press **Create a project**. Name it `agentzero-site` and
+   turn Google Analytics off.
+2. Open **Authentication > Get started**. Under **Sign-in method** enable **Email/Password** (leave
+   "email link" off) and **Google**.
+3. In **Authentication > Settings > Authorized domains** add your website's address, for example
+   `agentzero.vercel.app`. In **Password policy** require at least 8 characters.
+4. Open **Firestore Database > Create database**, pick `asia-south1 (Mumbai)` and **production mode**.
+5. In its **Rules** tab replace everything with the text of `firestore.rules`, then **Publish**. These
+   rules let each member open only their own history. Do not skip this step.
+6. In **Project settings > General > Your apps** press the web icon `</>`, name it, and copy the
+   values. Put them in `web/config.js`:
+
+   ```js
+   export const firebase = { apiKey: '...', authDomain: '...', projectId: '...', appId: '...' };
+   ```
+
+   These values are public by design; the rules protect the data. The Gemini key is different: it
+   never goes in this file.
+7. Merge the change and wait for Vercel. Then create an account on the live site, ask a sample, and
+   log in on your phone: the question should be in its history.
+
+The free plan allows 20,000 saved and 50,000 read entries a day. After that, history stops until the
+next day, and asking still works.
 
 ## Rules of the free Gemini key
 

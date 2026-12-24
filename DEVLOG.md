@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-24: website pages, accounts and history
+- The answer comes first; the SQL opens with a button (a setting can keep it open).
+- New pages, all in one page load so the 3D shape carries over: ask, about, history, profile, log
+  in, create account, privacy. Each page has its own shape (question mark, clock, key, person).
+- Guests' history stays in their browser. Members' history is in Firebase, where `firestore.rules`
+  lets each member open only their own. Accounts stay off until `web/config.js` has a project.
+- Speed: shapes change on the graphics card, the page draws less when frames come late and rests
+  when nobody moves, and `GET /api/ask` wakes the server before the first question.
+
 ## 2026-12-24: a website people can try
 - `web/`: black and gold 3D page (three.js) with a question box. Four sample questions have saved
   answers; anything else goes to `POST /api/ask`.

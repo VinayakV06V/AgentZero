@@ -120,7 +120,11 @@ LIMITER = Limiter()
 
 
 class AskHandler(BaseHTTPRequestHandler):
-    """POST /api/ask with {"question": "..."}."""
+    """POST /api/ask with {"question": "..."}. A GET only wakes the server up."""
+
+    def do_GET(self):
+        self.send_response(204)
+        self.end_headers()
 
     def do_POST(self):
         status, reply = self._reply()
@@ -171,6 +175,12 @@ class LocalHandler(AskHandler, SimpleHTTPRequestHandler):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT / "web"), **kwargs)
+
+    def do_GET(self):
+        if self.path == "/api/ask":
+            AskHandler.do_GET(self)
+        else:
+            SimpleHTTPRequestHandler.do_GET(self)
 
     def guess_type(self, path):
         # Windows can name .js files text/plain, and browsers then refuse to run them.

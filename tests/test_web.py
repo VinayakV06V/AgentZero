@@ -134,6 +134,11 @@ def test_server_refuses_what_it_should(server, status, kwargs):
     assert got == status and ("error" in json.loads(body)) == (status != 200)
 
 
+def test_waking_the_server_does_not_use_up_a_question(server):
+    assert [server("GET", "/api/ask", None)[0] for _ in range(4)] == [204] * 4
+    assert server()[0] == 200
+
+
 def test_server_limits_each_visitor(server):
     assert [server(x_real_ip="1.1.1.1")[0] for _ in range(4)] == [200, 200, 200, 429]
     assert server(x_real_ip="2.2.2.2")[0] == 200

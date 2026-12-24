@@ -3,17 +3,22 @@
 <head>
 <meta charset="utf-8">
 <title>AgentZero: ask your data a question in plain English</title>
-<meta name="description" content="AgentZero turns a plain English question into SQL, runs it and shows you both. Try it on a sample shop.">
+<meta name="description" content="AgentZero turns a plain English question into SQL, runs it and shows you the answer. Try it on a sample shop, with or without an account.">
 <meta name="theme-color" content="#060504">
-<link rel="icon" type="image/png" href="icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="modulepreload" href="scene.js">
+<link rel="modulepreload" href="vendor/three.min.js">
+<link rel="modulepreload" href="ask.js">
+<link rel="modulepreload" href="accounts.js">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Urbanist:ital,wght@0,300..700;1,600..800&display=swap">
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="opening">
 <div id="ground" aria-hidden="true"></div>
 <canvas id="stage" aria-hidden="true"></canvas>
-
 <div id="flash" aria-hidden="true"></div>
 
 <section id="opening" aria-label="Opening page">
@@ -21,35 +26,131 @@
   <div class="foot"><p>Ask your data a question in plain English.</p><button id="enter" type="button">Enter</button></div>
 </section>
 
-<main id="site">
-  <header class="top"><a class="logo" href="#top">AgentZero</a><nav><a href="#how">How it works</a><a href="#score">Score</a><a href="https://github.com/VinayakV06V/AgentZero">GitHub</a></nav><a class="pill" href="#try">Try it</a></header>
-  <section class="hero" id="top" data-shape="0">
+<div id="site">
+<header class="top">
+  <a class="logo" href="#/">AgentZero</a>
+  <nav aria-label="Pages"><a href="#/ask">Ask</a><a href="#/about">About</a><a href="#/history">History</a></nav>
+  <div class="who" data-guest><a class="quiet" href="#/login">Log in</a><a class="pill" href="#/signup">Create account</a></div>
+  <div class="who" data-member hidden><button class="quiet" type="button" data-logout>Log out</button><a class="face" href="#/profile" aria-label="Your profile"></a></div>
+</header>
+
+<main>
+<!-- Home -->
+<div class="view" data-view="home" data-title="AgentZero: ask your data a question in plain English">
+  <section class="hero">
     <p class="ghost" aria-hidden="true">AgentZero</p>
-    <h1><span>Turning <i>questions</i></span><span><i>into answers</i> you can check</span></h1>
-    <div class="herofoot"><div><p>Type a question in plain English. AgentZero writes the SQL, runs it and shows you both.</p><a class="cta" href="#try">Ask a question</a></div>
+    <h1 tabindex="-1"><span>Turning <i>questions</i></span><span><i>into answers</i> you can check</span></h1>
+    <div class="herofoot"><div><p>Type a question in plain English and get the answer. The SQL behind it is one click away.</p><div class="row"><a class="cta" href="#/ask">Ask as a guest</a><a class="cta line" href="#/signup">Create account</a></div></div>
     <dl><div><dt>47/60</dt><dd>test questions right with Gemini 3.5 Flash-Lite</dd></div><div><dt>44/60</dt><dd>right with a small model on a laptop</dd></div></dl></div>
   </section>
-  <section class="how" id="how"><div class="pin">
+  <section class="how"><div class="pin">
     <h2>How it works</h2>
     <ol class="deck"><li><h3>Ask</h3><code>Which categories earn the most?</code><p>Type what you want to know about the sample shop, the way you would ask a person.</p></li><li><h3>Write</h3><code>SELECT p.category,
   SUM(oi.quantity * p.price)
-FROM order_items oi …</code><p>AgentZero reads the table names and writes the SQL. You see every line of it.</p></li><li><h3>Answer</h3><code>electronics  144,604
+FROM order_items oi …</code><p>AgentZero reads the table names and writes the SQL for you.</p></li><li><h3>Answer</h3><code>electronics  144,604
 bags         130,000
-kitchen       41,100</code><p>The query runs on the database and the rows come back as a table you can read.</p></li></ol>
+kitchen       41,100</code><p>The query runs on the database and you see the answer. Open the SQL when you want to check it.</p></li></ol>
   </div></section>
-  <section class="try" id="try" data-shape="3"><div class="tool">
-    <h2>Ask the sample shop</h2>
-    <form><label for="ask"><span>Your question</span><input id="ask" autocomplete="off" maxlength="300" enterkeyhint="send"></label><button class="cta">Ask</button></form>
-    <div class="asks"></div>
+  <section class="score"><div><h2>47 of 60, measured on questions it had never seen</h2><p>That is with Gemini 3.5 Flash-Lite. A small Qwen 7B model running on a laptop gets 44. The questions cover 10 different databases.</p><div class="sixty" role="img" aria-label="47 of 60 test questions right"></div></div></section>
+  <section class="start"><h2>Choose how to start</h2>
+    <ul>
+      <li><a href="#/ask/sample/2"><b>Play a sample</b><span>See a finished answer straight away</span></a></li>
+      <li><a href="#/ask"><b>Ask as a guest</b><span>No account, history stays in this browser</span></a></li>
+      <li data-guest><a href="#/signup"><b>Create an account</b><span>Find your questions again on any device</span></a></li>
+      <li data-member hidden><a href="#/history"><b>Open your history</b><span>Go back to an earlier answer</span></a></li>
+    </ul>
+  </section>
+</div>
+
+<!-- Ask -->
+<div class="view side" data-view="ask" data-title="Ask | AgentZero" data-shape="ask" hidden>
+  <div class="panel tool">
+    <h1 tabindex="-1">Ask the sample shop</h1>
+    <form><label for="ask"><span class="hide">Your question</span><input id="ask" autocomplete="off" maxlength="300" enterkeyhint="send" placeholder="For example: orders in each month"></label><button class="cta">Ask</button></form>
     <p class="note" role="status"></p>
-    <pre tabindex="0" aria-label="The SQL it wrote"></pre>
-    <div class="rows"><table><thead></thead><tbody></tbody></table></div>
+    <div class="answer" hidden>
+      <p class="said"></p>
+      <div class="rows" tabindex="0" role="group" aria-label="The answer"><table><thead></thead><tbody></tbody></table></div>
+      <button class="cta line sqlbtn" type="button" aria-expanded="false" aria-controls="sql">Show the SQL</button>
+      <div id="sql" class="fold" hidden><pre tabindex="0" aria-label="The SQL it wrote"></pre><button class="quiet copy" type="button">Copy the SQL</button></div>
+    </div>
+    <div class="asks" role="group" aria-label="Sample questions"></div>
     <details><summary>What is in this shop?</summary><p>Made-up data in four tables: customers (name, city, status, date joined), products (name, category, price), orders (customer, date) and the items in each order (product, quantity). Status A is an active customer, X is a closed account.</p></details>
-    <p class="fine">AgentZero can be wrong, so check the SQL. Questions you type go to Google Gemini, and Google may read them to improve its products, so leave out anything private. For ages 18 and over.</p>
-  </div></section>
-  <section class="score" id="score" data-shape="4"><div><h2>47 of 60, measured on questions it had never seen</h2><p>That is with Gemini 3.5 Flash-Lite. A small Qwen 7B model running on a laptop gets 44. The questions cover 10 different databases.</p><div class="sixty" role="img" aria-label="47 of 60 test questions right"></div></div></section>
-  <footer><p>AgentZero, by Vinayak Varshney</p><nav><a href="https://github.com/VinayakV06V/AgentZero">GitHub</a><a href="https://vinayakvarshney.vercel.app/">Portfolio</a><button type="button" id="replay">Replay opening</button></nav></footer>
+    <p class="fine">AgentZero can be wrong, so check the SQL when it matters. Questions you type go to Google Gemini, and Google may read them to improve its products, so leave out anything private. For ages 18 and over. <a href="#/privacy">Privacy</a></p>
+  </div>
+</div>
+
+<!-- About -->
+<div class="view about" data-view="about" data-title="About | AgentZero" hidden>
+  <section data-shape="zero"><div><h1 tabindex="-1">An agent that writes the query for you</h1><p>Most data sits in databases, and databases answer only in SQL. AgentZero is the translator: you ask in English, it writes the SQL, runs it and hands you the result.</p><p>It works on data kept in tables. It is not a general chatbot, and it will not write essays or chat about the news.</p><a class="cta" href="#/ask">Try it as a guest</a></div></section>
+  <section data-shape="ask" data-side="right"><div><h2>What happens to your question</h2><ol class="steps"><li><b>It reads the tables.</b> Their names, columns and first few rows, so it knows how values are written.</li><li><b>It writes one query.</b> Google's Gemini 3.5 Flash-Lite does the writing, with clear rules about which columns to return.</li><li><b>It runs the query.</b> The rows that come back are your answer. If the query fails, you are told so and see no made-up answer.</li></ol></div></section>
+  <section data-shape="data"><div><h2>It can look, never touch</h2><p>Every query runs on a read-only copy of the sample shop. A guard refuses anything except reading, a query that runs for more than 5 seconds is stopped, and no more than 50 rows come back.</p></div></section>
+  <section data-shape="bars" data-side="right"><div><h2>How good is it, really?</h2><p>We asked 60 questions it had never seen, on 10 different databases, and compared its rows with the correct ones.</p><dl class="versus"><div><dt>Gemini 3.5 Flash-Lite</dt><dd style="--w:78.3%"><b>47 of 60</b></dd></div><div><dt>Qwen 7B on a laptop</dt><dd style="--w:73.3%"><b>44 of 60</b></dd></div></dl><p>So roughly one answer in five is wrong. That is why you can always open the SQL.</p></div></section>
+  <section data-shape="clock"><div><h2>Does it learn?</h2><p>AgentZero can remember solved questions and look at the closest ones before it answers. We tested that fairly: after 131 practice questions the score was still 44 of 60. The memory works, but so far it does not make the answers better, so this website does not use it.</p><p>Making memory useful is the next piece of research.</p></div></section>
+  <section data-shape="sphere" data-side="right"><div><h2>Made by Vinayak Varshney</h2><p>The code, the tests and every score are open, so you can check them or run AgentZero on your own computer.</p><div class="row"><a class="cta" href="https://github.com/VinayakV06V/AgentZero">See the code</a><a class="cta line" href="https://vinayakvarshney.vercel.app/">Portfolio</a></div></div></section>
+</div>
+
+<!-- History -->
+<div class="view side" data-view="history" data-title="History | AgentZero" data-shape="clock" hidden>
+  <div class="panel"><div class="split"><h1 tabindex="-1">Your questions</h1><button class="quiet" type="button" data-clear hidden>Clear all</button></div>
+  <p class="where"></p><p class="note" role="status"></p><ol class="past"></ol></div>
+</div>
+
+<!-- Profile -->
+<div class="view side" data-view="profile" data-title="Profile | AgentZero" data-shape="person" hidden>
+  <div class="panel">
+    <h1 tabindex="-1">Your profile</h1>
+    <div data-guest><p class="where">You are using AgentZero as a guest. Your history and settings stay in this browser.</p><div class="row"><a class="cta" href="#/signup">Create account</a><a class="cta line" href="#/login">Log in</a></div></div>
+    <div data-member hidden>
+      <p class="where"><span data-email></span></p>
+      <p class="unverified" hidden>Your email is not confirmed yet. Open the link we sent, or <button class="quiet" type="button" data-verify>send it again</button></p>
+      <form data-form="rename"><label class="field">Name<input name="name" autocomplete="name" maxlength="60" required></label><button class="cta line">Save name</button></form>
+    </div>
+    <p class="note" role="status"></p>
+    <h2>Settings on this device</h2>
+    <label class="switch"><input type="checkbox" data-setting="sql"><span>Always show the SQL with the answer</span></label>
+    <label class="switch"><input type="checkbox" data-setting="calm"><span>Calm mode: stop the 3D movement</span></label>
+    <div data-member hidden><h2>Account</h2><div class="row"><button class="cta line" type="button" data-logout>Log out</button><button class="quiet" type="button" data-newpass>Change password</button><button class="quiet" type="button" data-remove>Delete account</button></div>
+      <div class="sure" hidden><p>This deletes your account and all your saved questions. It cannot be undone.</p><div class="row"><button class="cta" type="button" data-keep>Keep my account</button><button class="cta line" type="button" data-remove-now>Delete everything</button></div></div></div>
+  </div>
+</div>
+
+<!-- Log in -->
+<div class="view side" data-view="login" data-title="Log in | AgentZero" data-shape="key" hidden>
+  <div class="panel"><h1 tabindex="-1">Welcome back</h1><p class="off" hidden>Accounts are not switched on yet. You can use everything else as a guest.</p>
+    <form data-form="login"><button class="cta line google" type="button" data-google>Continue with Google</button><p class="or">or use your email</p>
+      <label class="field">Email<input name="email" type="email" autocomplete="email" required></label>
+      <label class="field">Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="note" role="alert"></p>
+      <div class="row"><button class="cta">Log in</button><button class="quiet" type="button" data-forgot>Forgot password?</button></div></form>
+    <p class="swap">New here? <a href="#/signup">Create an account</a> or <a href="#/ask">continue as a guest</a></p></div>
+</div>
+
+<!-- Create account -->
+<div class="view side" data-view="signup" data-title="Create account | AgentZero" data-shape="person" hidden>
+  <div class="panel"><h1 tabindex="-1">Create your account</h1><p class="off" hidden>Accounts are not switched on yet. You can use everything else as a guest.</p>
+    <form data-form="signup"><button class="cta line google" type="button" data-google>Continue with Google</button><p class="or">or use your email</p>
+      <label class="field">Name<input name="name" autocomplete="name" maxlength="60" required></label>
+      <label class="field">Email<input name="email" type="email" autocomplete="email" required></label>
+      <label class="field">Password, at least 8 characters<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <p class="fine">By creating an account you confirm that you are 18 or older. <a href="#/privacy">What we store</a></p>
+      <p class="note" role="alert"></p>
+      <button class="cta">Create account</button></form>
+    <p class="swap">Have an account? <a href="#/login">Log in</a> or <a href="#/ask">continue as a guest</a></p></div>
+</div>
+
+<!-- Privacy -->
+<div class="view side" data-view="privacy" data-title="Privacy | AgentZero" data-shape="key" hidden>
+  <div class="panel prose"><h1 tabindex="-1">What happens to your data</h1>
+    <h2>Questions you type</h2><p>They go to our server and then to Google Gemini, which writes the SQL. Google may keep them, and people at Google may read them to improve its products. Do not type anything private. The sample questions are answered inside the page and go nowhere.</p>
+    <h2>As a guest</h2><p>Your history and settings are saved only in this browser. Clear them on the <a href="#/history">History</a> page, or by clearing your browser data.</p>
+    <h2>With an account</h2><p>Google Firebase stores your name, your email and your saved questions with their answers. Your password goes to Google and never reaches our server. Only you can open your history through this website. The person who runs AgentZero can see stored data in Firebase, for example to fix a problem.</p>
+    <h2>Leaving</h2><p>You can delete single questions, your whole history, or your account on the <a href="#/profile">Profile</a> page. Deleting the account deletes the saved questions too.</p></div>
+</div>
 </main>
+
+<footer><p>AgentZero, by Vinayak Varshney</p><nav aria-label="More"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="https://github.com/VinayakV06V/AgentZero">GitHub</a><button type="button" id="replay">Replay opening</button></nav></footer>
+</div>
 
 <script type="module" src="site.js"></script>
 </body>

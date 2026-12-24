@@ -34,7 +34,7 @@ const STRAND = `
 
 function opening(count) {
   const g = new T.Group(), seed = new Float32Array(count * 4).map(rand);
-  const tube = new T.CylinderGeometry(1, 1, 1, 6, 18, true);
+  const tube = new T.CylinderGeometry(1, 1, 1, 5, 14, true);
   const geo = new T.InstancedBufferGeometry();
   geo.index = tube.index; geo.setAttribute('position', tube.attributes.position);
   geo.setAttribute('seed', new T.InstancedBufferAttribute(seed, 4)); geo.instanceCount = count;
@@ -77,7 +77,7 @@ function opening(count) {
         gl_FragColor = vec4(mix(vec3(.86, .46, .13), vec3(.95, .74, .42), c), (c * .8 + h * .55) * a * fade); }` }));
   strands.frustumCulled = glow.frustumCulled = false;
   g.add(strands, glow);
-  return { g, uniforms, glow };
+  return { g, uniforms, glow, limit(share) { geo.instanceCount = Math.floor(count * share); tips.setDrawRange(0, geo.instanceCount); } };
 }
 
 /* ---------- main page: one cloud of particles, many shapes ---------- */
@@ -105,7 +105,27 @@ const SHAPES = {
     const a = rand() * TAU, b = rand() * TAU, r = .36; const x = Math.cos(a), y = Math.sin(a);
     return fuzz([x * (1.05 + Math.cos(b) * r), y * (1.5 + Math.cos(b) * r), Math.sin(b) * r]);
   },
+  person() {                                   // head and shoulders
+    const a = rand() * TAU, u = rand() * 2 - 1, q = Math.sqrt(1 - u * u);
+    if (rand() < .34) return fuzz([q * Math.cos(a) * .62, .92 + u * .68, q * Math.sin(a) * .62], .025);
+    const v = rand(), w = Math.sqrt(1 - v * v); return fuzz([w * Math.cos(a) * 1.3, -1.5 + v * 1.4, w * Math.sin(a) * .7], .025);
+  },
+  key() {
+    const f = rand(), a = rand() * TAU, b = rand() * TAU;
+    if (f < .52) return fuzz([Math.cos(a) * (.62 + Math.cos(b) * .17), .95 + Math.sin(a) * (.62 + Math.cos(b) * .17), Math.sin(b) * .17], .025);
+    if (f < .8) return fuzz([Math.cos(a) * .14, .32 - rand() * 1.95, Math.sin(a) * .14], .02);
+    return fuzz(rand() < .5 ? box(.38, -1.42, .56, .22, .2) : box(.32, -.98, .44, .2, .2), .02);
+  },
+  clock() {
+    const f = rand(), a = rand() * TAU, b = rand() * TAU, hand = (turn, len) => { const r = rand() * len; return fuzz([Math.sin(turn) * r, Math.cos(turn) * r, 0], .055); };
+    if (f < .62) return fuzz([Math.cos(a) * (1.45 + Math.cos(b) * .12), Math.sin(a) * (1.45 + Math.cos(b) * .12), Math.sin(b) * .12], .025);
+    if (f < .8) { const t = Math.floor(rand() * 12) / 12 * TAU, r = 1.08 + rand() * .16; return fuzz([Math.cos(t) * r, Math.sin(t) * r, 0], .045); }
+    return f < .91 ? hand(.95, .95) : hand(-1.05, .68);
+  },
 };
+// How each shape is held: spin turns it round, ring shows the orbits, lean tips it forward.
+const POSE = { sphere: { spin: 1, ring: 1, lean: 0 }, data: { spin: 0, ring: 0, lean: .42 }, bars: { spin: 0, ring: 0, lean: .16 } };
+const pose = (name) => POSE[name] || { spin: 0, ring: 0, lean: 0 };
 export const bars = (values, n) => {
   const out = new Float32Array(n * 3), max = Math.max(...values), m = values.length, step = 3.3 / m, w = step * .68;
   const area = values.map((v) => .25 + v / max), sum = area.reduce((a, b) => a + b);
@@ -118,8 +138,9 @@ export const bars = (values, n) => {
 
 function cloud(n) {
   const make = (f) => { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(f(), i * 3); return new T.BufferAttribute(a, 3); };
-  const list = [make(SHAPES.sphere), make(SHAPES.ask), make(SHAPES.data), new T.BufferAttribute(bars([5, 3, 2, 2, 1], n), 3), make(SHAPES.zero)];
-  const geo = new T.BufferGeometry(); geo.setAttribute('position', list[0]); geo.setAttribute('next', list[1]);
+  const made = { bars: new T.BufferAttribute(bars([5, 3, 2, 2, 1], n), 3) }, get = (name) => (made[name] ??= make(SHAPES[name]));
+  const spare = [0, 1, 2, 3].map(() => new T.BufferAttribute(new Float32Array(n * 3), 3));   // two for your answers, two for shapes caught halfway
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', get('sphere')); geo.setAttribute('next', get('sphere'));
   geo.setAttribute('seed', new T.BufferAttribute(new Float32Array(n * 3).map(rand), 3));
   const uniforms = { mixv: { value: 0 }, time: { value: 0 }, px: { value: 1 }, fade: { value: 0 }, ring: { value: 0 }, near: { value: rgb('#ffe9bd') }, far: { value: rgb('#b98235') }, ptr: { value: new T.Vector3(9, 9, 0) }, size: { value: 1 } };
   const pts = new T.Points(geo, new T.ShaderMaterial({ uniforms, transparent: true, depthWrite: false,
@@ -147,7 +168,17 @@ function cloud(n) {
         gl_PointSize = px * size * (9. + 13. * position.z) * mix(.7, 1.2, z) / -e.z * 1.5; gl_Position = projectionMatrix * e; }`,
     fragmentShader: `uniform vec3 near, far; varying float a, z; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(mix(far, near, z), smoothstep(1., .35, d) * a); }` }));
   pts.frustumCulled = orbit.frustumCulled = false;
-  return { pts, orbit, uniforms, geo, list, n };
+  let answers = 0, halves = 0;
+  const pair = (a, b) => { if (geo.attributes.position !== a) geo.setAttribute('position', a); if (geo.attributes.next !== b) geo.setAttribute('next', b); };
+  return { pts, orbit, uniforms, geo, n, get, pair,
+    chart(values) { const a = spare[answers ^= 1]; a.array.set(bars(values, n)); a.needsUpdate = true; return a; },
+    // The shape as it is right now, also halfway between two others, so that a new move starts without a jump.
+    half() {
+      const m = uniforms.mixv.value, { position: a, next: b, seed } = geo.attributes; if (m <= 0) return a; if (m >= 1) return b;
+      const out = spare[2 + (halves ^= 1)], to = out === a || out === b ? spare[2 + (halves ^= 1)] : out;
+      for (let i = 0; i < n; i++) { const t = ease(clamp(m * 1.5 - seed.array[i * 3] * .5)); for (let k = i * 3; k < i * 3 + 3; k++) to.array[k] = a.array[k] + (b.array[k] - a.array[k]) * t; }
+      to.needsUpdate = true; return to;
+    } };
 }
 
 /* ---------- gold dust that floats through every page ---------- */
@@ -164,12 +195,17 @@ function motes(n) {
 }
 
 /* ---------- the stage ---------- */
+// How much to draw. The page steps down when frames come late, and remembers it for the next visit.
+const LEVELS = [{ dpr: 1.5, dots: 1, strands: 1 }, { dpr: 1.15, dots: .85, strands: .75 }, { dpr: 1, dots: .6, strands: .55 }, { dpr: .75, dots: .45, strands: .4 }];
+const REST = 4000;   // after this many ms without a touch, draw every second frame: slow drifting looks the same
+
 export function createStage(canvas, { still = false } = {}) {
   const small = Math.min(innerWidth, innerHeight) < 620;
-  const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: !small, powerPreference: 'high-performance' });
+  let level = 0; try { level = clamp(+localStorage.getItem('az-level') || 0, 0, LEVELS.length - 1); } catch { /* storage is off */ }
+  const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: !small && level < 2, powerPreference: 'high-performance' });
   gl.setClearColor(0, 0);
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .05, 60);
-  const intro = opening(small ? 760 : 1300), pts = cloud(small ? 5200 : 9000), dust = motes(small ? 170 : 380);
+  const intro = opening(small ? 700 : 1200), pts = cloud(small ? 5200 : 9000), dust = motes(small ? 170 : 380);
   const halo = new T.Mesh(new T.PlaneGeometry(7, 7), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { tone: { value: rgb('#9a6420') }, fade: { value: 0 } },
     vertexShader: `varying vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `uniform vec3 tone; uniform float fade; varying vec2 q; void main() { gl_FragColor = vec4(tone, pow(max(1. - length(q), 0.), 1.8) * fade); }` }));
@@ -177,29 +213,42 @@ export function createStage(canvas, { still = false } = {}) {
   const G = new T.Group(); G.add(pts.pts, pts.orbit); scene.add(intro.g, G, dust);
 
   // What the page asks for. The loop glides towards it.
-  const want = { shape: 0, x: 0, y: 0, size: 1 };
-  const now = { ...want, k: 0, dive: 0, main: 0 };
+  const want = { x: 0, y: 0, size: 1, spin: 1, ring: 1, lean: 0, fast: 0 };
+  const now = { ...want, k: 0, dive: 0, main: 0, turn: 0, rush: 0 };
+  const track = { on: false, names: null, at: 0, to: 0 };           // a shape that follows the scroll bar
+  let morph = null, showing = 'sphere', spun = 0;                   // or a single move to a new shape
   const ptr = new T.Vector2(9, 9), tilt = new T.Vector2(), tiltNow = new T.Vector2();
-  let dpr = Math.min(devicePixelRatio || 1, small ? 2 : 1.6), run = null, barTween = null, time = 0, last = 0, slow = 0, frames = 0, raf = 0;
+  let run = null, time = 0, last = 0, late = 0, frames = 0, raf = 0, awake = 0, odd = false;
 
-  const size = () => { gl.setPixelRatio(dpr); gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
-    const px = dpr * innerHeight / 900; intro.glow.material.uniforms.px.value = pts.uniforms.px.value = dust.material.uniforms.px.value = px; };
-  addEventListener('resize', () => { size(); if (still) draw(0); }); size();
-  addEventListener('pointermove', (e) => { const x = e.clientX / innerWidth * 2 - 1, y = 1 - e.clientY / innerHeight * 2; tilt.set(x, y);
+  const size = () => {
+    const dpr = Math.min(devicePixelRatio || 1, small && level === 0 ? 2 : LEVELS[level].dpr); gl.setPixelRatio(dpr); gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+    const px = dpr * innerHeight / 900; intro.glow.material.uniforms.px.value = pts.uniforms.px.value = dust.material.uniforms.px.value = px;
+  };
+  const setLevel = (l) => { level = l; const L = LEVELS[l]; pts.geo.setDrawRange(0, Math.floor(pts.n * L.dots)); intro.limit(L.strands); size(); };
+  setLevel(level);
+  const wake = () => { awake = performance.now(); };
+  addEventListener('resize', () => { size(); if (still) draw(0); });
+  addEventListener('scroll', wake, { passive: true });
+  addEventListener('pointermove', (e) => { wake(); const x = e.clientX / innerWidth * 2 - 1, y = 1 - e.clientY / innerHeight * 2; tilt.set(x, y);
     const h = 9 * Math.tan(17.5 * Math.PI / 180); ptr.set(x * h * cam.aspect, y * h); }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => ptr.set(9, 9));
 
-  function setShape(s) { const i = Math.min(Math.floor(s), pts.list.length - 2);
-    if (pts.geo.attributes.position !== pts.list[i]) { pts.geo.setAttribute('position', pts.list[i]); pts.geo.setAttribute('next', pts.list[i + 1]); }
-    pts.uniforms.mixv.value = s - i; }
+  function begin(attribute, name) { pts.pair(pts.half(), attribute); pts.uniforms.mixv.value = 0; morph = { t: 0 }; showing = name; }
+  function shapes(dt, g) {
+    if (morph) { morph.t = still ? 1 : Math.min(1, morph.t + dt / 1.15); pts.uniforms.mixv.value = morph.t; if (morph.t >= 1) morph = null; return; }
+    if (!track.on) return;
+    track.at += (track.to - track.at) * g; if (Math.abs(track.at - Math.round(track.at)) < .002) track.at = Math.round(track.at);
+    const i = Math.min(Math.floor(track.at), track.names.length - 2), m = track.at - i, A = track.names[i], B = track.names[i + 1], a = pose(A), b = pose(B);
+    pts.pair(pts.get(A), pts.get(B)); pts.uniforms.mixv.value = m; showing = m < .5 ? A : B;
+    for (const key of ['spin', 'ring', 'lean']) want[key] = a[key] + (b[key] - a[key]) * m;
+  }
 
   function draw(dt) {
     const g = still ? 1 : 1 - Math.exp(-dt * 5);
-    for (const key of ['shape', 'x', 'y', 'size']) now[key] += (want[key] - now[key]) * g;
-    if (Math.abs(now.shape - Math.round(now.shape)) < .002) now.shape = Math.round(now.shape);
+    for (const key in want) now[key] += (want[key] - now[key]) * g;
+    now.rush *= still ? 0 : Math.exp(-dt * 3.2);
     tiltNow.lerp(tilt, still ? 0 : g * .6);
-    if (barTween) { const m = clamp(barTween.t += dt / .9), e = ease(still ? 1 : m), a = pts.list[3].array; for (let i = 0; i < a.length; i++) a[i] = barTween.from[i] + (barTween.to[i] - barTween.from[i]) * e; pts.list[3].needsUpdate = true; if (still || m >= 1) barTween = null; }
-    run?.(dt);
+    shapes(dt, g); run?.(dt);
 
     const showIntro = now.dive < 1, d = now.dive, portrait = cam.aspect < .8;
     intro.g.visible = showIntro;
@@ -211,30 +260,49 @@ export function createStage(canvas, { still = false } = {}) {
     G.visible = now.main > 0;
     const z = showIntro ? cam.position.z - 9 : 0;     // stay at the same distance while the camera dives
     G.position.set(now.x, now.y, z); G.scale.setScalar(s);
-    const turn = now.shape < .5 ? time * .12 : Math.sin(time * .35) * .45;
-    now.turn = (now.turn ?? 0) + ((turn % TAU) - (now.turn ?? 0)) * (still ? 1 : 1 - Math.exp(-dt * 4));
-    halo.position.set(now.x, now.y, z - .5); halo.scale.setScalar(s); halo.material.uniforms.fade.value = reveal * .5;
-    G.rotation.set(-tiltNow.y * .22 + Math.max(0, 1 - Math.abs(now.shape - 2)) * .42 + Math.max(0, 1 - Math.abs(now.shape - 3)) * .16, now.turn + tiltNow.x * .3, 0);
-    setShape(now.shape); const u = pts.uniforms, w = dust.material.uniforms;
-    u.time.value = w.time.value = time; u.fade.value = reveal; u.ring.value = reveal * clamp(1 - now.shape * 2.2); w.drift.value = scrollY * .0011; w.rush.value = Math.sin(clamp(now.dive) * Math.PI); u.ptr.value.set(ptr.x, ptr.y, 0); u.size.value = Math.sqrt(s);
+    spun = (spun + dt * (.12 + now.fast * 1.5) * now.spin) % TAU; if (now.spin < .5) { const back = spun > Math.PI ? spun - TAU : spun; spun = (back * (1 - g) + TAU) % TAU; }
+    now.turn = spun + Math.sin(time * .35) * .45 * (1 - now.spin);
+    halo.position.set(now.x, now.y, z - .5); halo.scale.setScalar(s); halo.material.uniforms.fade.value = reveal * (.5 + now.fast * .22 * (1 + Math.sin(time * 5)));
+    G.rotation.set(-tiltNow.y * .22 + now.lean, now.turn + tiltNow.x * .3, 0);
+    const u = pts.uniforms, w = dust.material.uniforms;
+    u.time.value = w.time.value = time; u.fade.value = reveal; u.ring.value = reveal * clamp(now.ring * 2.2 - 1.2); w.drift.value = scrollY * .0011; w.rush.value = Math.sin(clamp(now.dive) * Math.PI) + now.rush * 1.6; u.ptr.value.set(ptr.x, ptr.y, 0); u.size.value = Math.sqrt(s);
     gl.render(scene, cam);
   }
-  function tick(t) { raf = requestAnimationFrame(tick); const dt = Math.min((t - last) / 1000 || .016, .05), raw = t - last; last = t; time += dt; draw(dt);
-    if (raw < 400 && ++frames > 30) { slow += raw > 30 ? 1 : -.5; slow = Math.max(0, slow);     // too slow: draw fewer pixels, then fewer dots
-      if (slow > 45) { slow = 0; if (dpr > 1) { dpr = Math.max(1, dpr * .75); size(); } else pts.geo.setDrawRange(0, Math.floor(pts.n * .55)); } } }
-  if (!still) { raf = requestAnimationFrame(tick); document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }); }
+  function tick(t) {
+    raf = requestAnimationFrame(tick); const raw = t - last;
+    odd = !odd; if (odd && !run && !morph && !now.fast && t - awake > REST && raw < 24) return;      // resting: skip this one
+    const resting = t - awake > REST; last = t; const dt = Math.min(raw / 1000 || .016, .05); time += dt; draw(dt);
+    if (raw < 400 && ++frames > 20 && !resting) {
+      late = Math.max(0, late + (raw > 50 ? 2 : raw > 26 ? 1 : -.5));
+      if (late > 24 && level < LEVELS.length - 1) { late = 0; frames = 0; setLevel(level + 1); try { localStorage.setItem('az-level', level); } catch { /* storage is off */ } }
+    }
+  }
+  const go = () => { cancelAnimationFrame(raf); if (!still && !document.hidden) { last = performance.now(); frames = 0; raf = requestAnimationFrame(tick); } };
+  document.addEventListener('visibilitychange', go); go();
   const redraw = () => { if (still) { time = 2; draw(0); } };
+  // Make the other shapes while nothing else happens, so that no page has to wait for them.
+  const later = window.requestIdleCallback || ((f) => setTimeout(f, 300)), names = Object.keys(SHAPES);
+  const prepare = () => { const n = names.find((x) => !pts.ready?.has(x)); if (!n) return; (pts.ready ??= new Set()).add(n); pts.get(n); later(prepare); }; later(prepare);
 
   return {
-    set(o) { Object.assign(want, o); redraw(); },
+    place(o) { Object.assign(want, o); wake(); redraw(); },
+    scroll(list, at, o) {                    // the shape follows the scroll bar through this list
+      Object.assign(want, o); track.to = at;
+      if (track.names !== list || !track.on) { track.names = list; track.on = true; track.at = Math.round(at); const n = list[track.at]; if (showing !== n || morph) begin(pts.get(n), n); Object.assign(want, pose(n)); }
+      redraw();
+    },
+    show(name, values, { fast = false } = {}) {   // one move to a shape; 'bars' takes the numbers to draw
+      track.on = false; wake(); want.fast = fast ? 1 : 0; Object.assign(want, pose(name));
+      if (values) begin(pts.chart(values), name); else if (showing !== name) begin(pts.get(name), name);
+      redraw();
+    },
+    rush() { now.rush = 1; wake(); },
+    still(on) { still = on; go(); redraw(); },
     play(onReady) { Object.assign(now, { k: 0, dive: 0, main: 0 }); let t = 0; if (still) { now.k = 1; redraw(); onReady(); return; }
       run = (dt) => { t += dt; now.k = clamp((t - 1.5) / 3.6); if (now.k >= 1) { run = null; onReady(); } }; },
     enter(done, fast) { if (still || fast) { Object.assign(now, { k: 1, dive: 1, main: 1 }); run = null; redraw(); done(); return; }
       let t = 0, called = false; const k0 = now.k; run = (dt) => { t += dt; now.k = Math.max(k0, clamp(k0 + t / .7)); now.dive = clamp((t - (k0 < 1 ? .5 : 0)) / 1.5); now.main = clamp((t - .7) / 1.6);
         if (!called && t > 1.3) { called = true; done(); } if (now.dive >= 1 && now.main >= 1) run = null; }; },
-    answer(values) {   // numbers become bars, 'ask' the question mark, 'data' the database
-      const to = values === 'ask' ? pts.list[1].array : values === 'data' ? pts.list[2].array : bars(values, pts.n);
-      barTween = { t: 0, from: pts.list[3].array.slice(), to }; if (still) redraw(); },
-    debug: { now, want, step(dt) { time += dt; draw(dt); }, stop() { cancelAnimationFrame(raf); } },
+    debug: { now, want, gl, get showing() { return showing; }, get level() { return level; }, step(dt) { time += dt; draw(dt); }, stop() { cancelAnimationFrame(raf); raf = 0; } },
   };
 }
