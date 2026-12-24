@@ -16,7 +16,8 @@ Core agent:
   text that is not UTF-8, and only checks row order when the whole query has an ORDER BY.
 - Fair test: Spider asks many questions twice in other words with the same SQL. `learn`,
   `eval --examples` and `ask --example ... --examples` no longer show the agent a remembered question
-  that has the same SQL as the question being tested. `data` prints how many there are.
+  that has the same SQL as the question being tested. `data` prints how many there are: 9 of the 140
+  practice questions, touching 9 of the 60 test questions, so the 46/60 score must be measured again.
 - One broken question, a rate limit or a missing API key no longer stops a whole run.
 
 ## 2026-12-24: live on Agensi

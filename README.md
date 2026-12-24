@@ -60,7 +60,12 @@ Question ──► Agent writes SQL ──► Grader ──► Run log ──►
 The agent starts with an empty memory and takes the 60-question test (round 0). Then, in each of
 4 rounds, it practises 35 new training questions, remembers each one with its correct SQL, and
 takes the test again. On every test question it is shown the 3 most similar questions it has
-practised. It never sees a test answer.
+practised.
+
+> **Being re-measured (2026-12-24).** A bug check found that 9 of the 60 test questions had a
+> practice question with the same SQL in other words, so in this run the agent could be shown the
+> answer to those 9. `learn` now leaves such questions out (131 practice questions instead of 140).
+> The round 0 score is not affected by this; the later rounds may change.
 
 | Round | Remembered | Practice right | Test score |
 | --- | --- | --- | --- |
