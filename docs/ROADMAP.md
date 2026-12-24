@@ -24,8 +24,9 @@ test questions** it has never seen.
 | Done | Lesson quality: keep only lessons that fix their source question (`verify`); repeatable model answers (temperature 0) | Rejected lessons show in `lessons` |
 | Done | Experience memory: practised training questions + correct SQL; 3 most similar shown as worked examples (`remember`, `eval --examples`) | Test questions never enter memory |
 | Done | Learning loop: practise a chunk of training questions, remember, score on test, repeat | `python -m agentzero learn --rounds 4` logs a score per round |
-| Built, not measured yet | Sample rows: the first rows of each table in the prompt (`eval --samples`) | Strict practice score with and without |
-| Built, not measured yet | Answer rules: return only the columns asked for, in the order asked (`eval --rules`); a second score that ignores column order | Strict score with and without the rules |
+| Built, not measured yet | Gemini provider with a free tier, to compare a stronger model | Practice score next to the 7B model |
+| Measured, no clear gain | Sample rows: the first rows of each table in the prompt (`eval --samples`) | Practice 98/140 to 99/140 |
+| Measured, no clear gain | Answer rules: return only the columns asked for, in the order asked (`eval --rules`); a second score that ignores column order | Practice 98/140 to 99/140; with sample rows 100/140 |
 | Measured, no gain | Self-repair: when a query fails, the agent reads the error and fixes its SQL, at most twice (`eval --repair`) | 44/60 without and with repair; practice 98/140 to 99/140 |
 | | Lesson stats: count wins/losses per lesson on later runs, retire lessons that hurt | Each lesson shows its wins and losses |
 

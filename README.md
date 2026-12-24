@@ -121,6 +121,7 @@ Set `AGENTZERO_PROVIDER` in `.env`:
 | --- | --- | --- |
 | `anthropic` | `ANTHROPIC_API_KEY` (or `ant auth login`) | `claude-opus-5-5` (set `AGENTZERO_MODEL=claude-haiku-5-5` for a much cheaper run) |
 | `openai` | `OPENAI_API_KEY` and `AGENTZERO_MODEL` | none, name one |
+| `gemini` | `GEMINI_API_KEY` (free tier; Google may use what you send, so no private data) | `gemini-3.5-flash-lite` |
 | `ollama` | [Ollama](https://ollama.com) running locally, free ([setup guide](docs/SETUP_OLLAMA.md)) | `qwen2.5-coder:7b` |
 
 Every answer is cached in `.cache/llm/`, so re-running the same prompt costs nothing.

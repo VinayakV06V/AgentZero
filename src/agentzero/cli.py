@@ -238,7 +238,14 @@ def cmd_eval(
 ) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
-    from agentzero.evaluate import format_repairs, format_summary, run_eval, save_run, summarize
+    from agentzero.evaluate import (
+        LLM_ERROR,
+        format_repairs,
+        format_summary,
+        run_eval,
+        save_run,
+        summarize,
+    )
     from agentzero.llm import LLMError, make_llm
 
     s = load_settings()
@@ -313,6 +320,11 @@ def cmd_eval(
     run_dir = save_run(results, s.runs_dir, split, info, tag=tag)
     print()
     print(format_summary(summarize(results)))
+    silent = sum(r.status == LLM_ERROR for r in results)
+    if silent:
+        reason = next(r.detail for r in results if r.status == LLM_ERROR)
+        print(f"\nno answer from the model for {silent} question(s), so this score is not final: "
+              f"{reason}\nRun the same command again later; answers so far are saved.")
     if repair:
         print("\n" + format_repairs(results))
     u = llm.usage

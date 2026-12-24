@@ -1,7 +1,7 @@
 """`python -m agentzero doctor`: check that everything AgentZero needs is set up.
 
 Each check prints a tick or a cross and, when something is wrong, how to fix it.
-No paid API call is ever made here: for Anthropic and OpenAI we only check that a key is set.
+No paid API call is ever made here: for Anthropic, OpenAI and Gemini we only check that a key is set.
 """
 
 from __future__ import annotations
@@ -114,6 +114,19 @@ def check_provider(s: Settings) -> list[Check]:
         )
         return checks
 
+    if s.provider == "gemini":  # no SDK needed
+        found = bool(os.getenv("GEMINI_API_KEY"))
+        return [
+            Check(
+                "GEMINI_API_KEY set",
+                found,
+                "found" if found else "not set",
+                "Get a free key at https://aistudio.google.com/apikey and add "
+                "GEMINI_API_KEY=... to your .env file",
+            ),
+            Check("Model name set", bool(s.model), s.model or "empty", "Set AGENTZERO_MODEL in .env"),
+        ]
+
     if s.provider == "fake":
         return [Check("Provider", True, "fake (test mode, no real model)")]
 
@@ -122,7 +135,7 @@ def check_provider(s: Settings) -> list[Check]:
             "Provider",
             False,
             f"unknown provider '{s.provider}'",
-            "Set AGENTZERO_PROVIDER to anthropic, openai or ollama in .env",
+            "Set AGENTZERO_PROVIDER to anthropic, openai, gemini or ollama in .env",
         )
     ]
 

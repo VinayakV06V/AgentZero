@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Model used when AGENTZERO_MODEL is not set. OpenAI has no default: name the model yourself.
 DEFAULT_MODELS = {
     "anthropic": "claude-opus-5-5",
+    "gemini": "gemini-3.5-flash-lite",
     "ollama": "qwen2.5-coder:7b",
     "fake": "fake-model",
 }

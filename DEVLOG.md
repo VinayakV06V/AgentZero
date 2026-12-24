@@ -1,5 +1,12 @@
 # Dev log
 
+## 2026-12-24: Gemini, to compare a stronger model
+- Practice scores with the local 7B model: 98/140 plain, 99 with sample rows, 99 with the answer
+  rules, 100 with both. That is within luck, so prompts are not what holds it back.
+- New provider `gemini` (default `gemini-3.5-flash-lite`, free tier, no SDK). It keeps to the free
+  tier's speed, waits when Google is busy and stops when the day's free requests are used up.
+- `eval` says so when questions got no answer from the model, since that score is not final.
+
 ## 2026-12-24: answer rules and a second score
 - Sorted the 41 practice mistakes by cause: 11 had the right data with the columns in another order,
   4 had one or more extra columns, 3 lacked DISTINCT, 3 were SQL errors, 14 used other logic or
@@ -7,7 +14,7 @@
 - `eval --rules` / `ask --rules`: the agent is told to return only the columns asked for, in the
   order the question mentions them. In the system prompt they did almost nothing (practice 98/140 to
   99/140, or 109 to 110 with column order ignored), so they now stand right after the question.
-  Off by default until the new place is measured.
+  Off by default.
 - `eval --samples` / `ask --samples`: the first 3 rows of each table go into the prompt, so the agent
   sees how values are written. Large databases get fewer rows, to stay inside Ollama's 4,096 tokens.
 - Every score now has a second line that ignores column order, as Spider's official scoring does.
