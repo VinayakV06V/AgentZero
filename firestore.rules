@@ -1,15 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Members can read, add and delete only their own questions. Everything else is refused.
-    match /users/{uid}/history/{id} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['at', 'q', 'data'])
-        && request.resource.data.keys().hasAll(['at', 'q', 'data'])
-        && request.resource.data.at is number
-        && request.resource.data.q is string && request.resource.data.q.size() <= 300
-        && request.resource.data.data is string && request.resource.data.data.size() <= 40000;
+    function mine(uid) { return request.auth != null && request.auth.uid == uid; }
+    function text(d, key, most) { return !(key in d) || (d[key] is string && d[key].size() <= most); }
+
+    // Members can read and change only their own profile and their own questions. Everything else is refused.
+    match /users/{uid} {
+      allow read, delete: if mine(uid);
+      allow create, update: if mine(uid) && profile(request.resource.data);
+      function profile(d) {
+        return d.keys().hasOnly(['name', 'born', 'phone', 'work', 'level', 'about', 'picture'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.born is int && d.born > 1900 && d.born <= request.time.year() - 18
+          && text(d, 'phone', 20) && text(d, 'work', 40) && text(d, 'level', 10)
+          && text(d, 'about', 300) && text(d, 'picture', 90000);
+      }
+
+      match /history/{id} {
+        allow read, delete: if mine(uid);
+        allow create, update: if mine(uid)
+          && request.resource.data.keys().hasOnly(['at', 'q', 'data'])
+          && request.resource.data.keys().hasAll(['at', 'q', 'data'])
+          && request.resource.data.at is number
+          && request.resource.data.q is string && request.resource.data.q.size() <= 300
+          && request.resource.data.data is string && request.resource.data.data.size() <= 40000;
+      }
     }
   }
 }

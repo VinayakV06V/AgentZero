@@ -1,6 +1,8 @@
 // History, profile, log in and create account.
-import { accountsOn, connect, currentUser, explain, history, onUser, saveSetting, settings, wasMember } from './accounts.js';
+import { accountsOn, connect, currentUser, explain, history, onUser, saveProfile, saveSetting, settings, wasMember } from './accounts.js';
+import { AVATARS, draw, paint, shrink } from './avatars.js';
 import { headline } from './ask.js';
+import { practice } from './config.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const view = (name) => $(`[data-view=${name}]`);
@@ -13,13 +15,17 @@ export function createPages({ onCalm, onSwitch }) {
   onUser((u) => {
     $$('[data-guest]').forEach((e) => { e.hidden = !!u; }); $$('[data-member]').forEach((e) => { e.hidden = !u; });
     if (u) {
-      $$('.face').forEach((e) => { e.textContent = u.name.trim().charAt(0).toUpperCase(); });
-      $('[data-email]').textContent = u.email; $('[data-form=rename] input').value = u.name;
+      $$('.face').forEach((e) => paint(e, u.name || u.email, u.profile?.picture));
+      $('.who-name').textContent = u.name; $('[data-email]').textContent = u.email;
+      $$('.faces button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.face === (u.profile?.picture || '')));
       $('.unverified').hidden = u.confirmed || !u.password; $('[data-newpass]').hidden = !u.password;
     }
     if (last !== undefined && last !== (u?.id ?? null)) { onSwitch(); if (!view('history').hidden) openHistory(); }
+    if (last !== (u?.id ?? null) && !view('profile').hidden) openProfile();
     last = u?.id ?? null;
-    if (u && (!view('login').hidden || !view('signup').hidden)) go('/ask');
+    if (u && !u.profile && !u.unread) go('/welcome');
+    else if (u && ['login', 'signup', 'welcome'].some((n) => !view(n).hidden)) go('/ask');
+    else if (!u && !view('welcome').hidden) go('/signup');
   });
 
   /* history */
@@ -48,7 +54,8 @@ export function createPages({ onCalm, onSwitch }) {
   };
 
   /* settings */
-  $$('[data-setting]').forEach((box) => { box.checked = settings[box.dataset.setting]; box.onchange = () => { saveSetting(box.dataset.setting, box.checked); if (box.dataset.setting === 'calm') onCalm(box.checked); }; });
+  const tick = () => $$('[data-setting]').forEach((box) => { box.checked = settings[box.dataset.setting]; }); tick();
+  $$('[data-setting]').forEach((box) => { box.onchange = () => { saveSetting(box.dataset.setting, box.checked); if (box.dataset.setting === 'calm') onCalm(box.checked); }; });
 
   /* accounts */
   const act = async (where, job, done = '') => {      // runs one account action and says how it went
@@ -69,8 +76,54 @@ export function createPages({ onCalm, onSwitch }) {
     if (!email.value || !email.checkValidity()) { $('.note', form).textContent = 'Type your email above first.'; email.focus(); return; }
     act(form, (b) => b.reset(email.value.trim()).catch((e) => { if (e.code !== 'auth/user-not-found') throw e; }), 'If that email has an account, a link to set a new password is on its way.');
   };
-  const profile = view('profile'), ask = $('.sure', profile);
-  $('[data-form=rename]').onsubmit = (e) => { e.preventDefault(); act(profile, (b) => b.rename(values(e.target).name), 'Name saved.'); };
+  if (practice) for (const name of ['login', 'signup']) {
+    const form = $('form', view(name)); form.password.closest('label').remove(); form.email.value = 'practice@example.com'; $('[data-forgot]', form)?.remove(); $('[data-google]', form).textContent = 'Use the practice account';
+    $('.or', form).textContent = 'Practice mode: there is no password, and everything stays in this browser.';
+  }
+
+  /* the second step of a new account */
+  const welcome = $('form', view('welcome')), today = new Date();
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const adult = iso(new Date(today.getFullYear() - 18, today.getMonth(), today.getDate())); welcome.date.max = iso(today);
+  const details = (form) => { const v = values(form); return Object.fromEntries(['name', 'phone', 'work', 'level', 'about'].filter((k) => v[k]).map((k) => [k, v[k]])); };
+  const showSql = (level) => { saveSetting('sql', level === 'good'); tick(); };   // people who read SQL see it straight away
+  welcome.onsubmit = (e) => {
+    e.preventDefault(); const date = welcome.date.value;
+    if (date > adult) { $('.note', welcome).textContent = 'AgentZero accounts are for people aged 18 and over. Check the date, or delete this account and look around as a guest.'; welcome.date.focus(); return; }
+    act(welcome, async () => { const p = { ...details(welcome), born: +date.slice(0, 4) }; await saveProfile(p); showSql(p.level); welcome.reset(); go('/ask'); });
+  };
+  $('[data-leave]').onclick = async () => { if (await act(welcome, (b) => b.remove())) { welcome.reset(); go('/'); } };
+
+  /* profile */
+  const profile = view('profile'), ask = $('.sure', profile), form = $('[data-form=details]'), photo = $('[data-photo]');
+  const change = (what, done) => act(profile, () => { const p = { ...currentUser().profile, ...what }; for (const k in p) if (p[k] === '') delete p[k]; return saveProfile(p); }, done);
+  const fill = (f, p) => { for (const k of ['name', 'phone', 'work', 'about']) if (f[k]) f[k].value = p[k] || ''; for (const r of f.level) r.checked = r.value === p.level; };
+  form.onsubmit = async (e) => { e.preventDefault(); const before = currentUser().profile?.level, v = { phone: '', work: '', about: '', ...details(form) }; if (await change(v, 'Details saved.') && v.level !== before) showSql(v.level); };
+  $('.faces').append(...['', ...Object.keys(AVATARS)].map((name) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.face = name; b.setAttribute('aria-label', name || 'First letter'); b.setAttribute('aria-pressed', 'false');
+    if (name) b.append(draw(name)); else b.textContent = 'Aa';
+    b.onclick = () => change({ picture: name }, 'Picture saved.'); return b;
+  }));
+  $('[data-upload]').onclick = () => photo.click();
+  photo.onchange = async () => {
+    const file = photo.files[0]; photo.value = ''; if (!file) return;
+    let picture; try { picture = await shrink(file); } catch { $('.note', profile).textContent = 'That file could not be read as a picture. Try a JPG or PNG.'; return; }
+    change({ picture }, 'Photo saved.');
+  };
+  async function openProfile() {
+    ask.hidden = true; $('.note', profile).textContent = ''; const u = currentUser(); if (!u) return;
+    fill(form, u.profile || { name: u.name });
+    openStats();
+  }
+  async function openStats() {
+    const u = currentUser();
+    $('[data-stat=since]').textContent = new Date(u.since).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+    const all = await history.list().catch(() => []); $('[data-stat=saved]').textContent = all.length; $('[data-stat=days]').textContent = new Set(all.map((x) => new Date(x.at).toDateString())).size;
+  }
+  $('[data-export]').onclick = () => act(profile, async () => {
+    const u = currentUser(), a = document.createElement('a'), all = { email: u.email, memberSince: new Date(u.since).toISOString(), profile: u.profile, history: await history.list() };
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })); a.download = 'agentzero-my-data.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, 'Your data is in your downloads.');
   $('[data-verify]').onclick = () => act(profile, (b) => b.verify(), 'The link is on its way.');
   $('[data-newpass]').onclick = () => act(profile, (b) => b.reset(currentUser().email), 'A link to set a new password is on its way.');
   $('[data-remove]').onclick = () => { ask.hidden = false; $('[data-keep]').focus(); };
@@ -78,5 +131,9 @@ export function createPages({ onCalm, onSwitch }) {
   $('[data-remove-now]').onclick = async () => { if (await act(profile, (b) => b.remove(), 'Your account is deleted.')) ask.hidden = true; };
   $$('[data-logout]').forEach((b) => { b.onclick = async () => { if (await act(profile, (x) => x.logOut())) go('/'); }; });
 
-  return { open(name) { if (name === 'history') openHistory(); if (name === 'profile') { ask.hidden = true; $('.note', profile).textContent = ''; } if ((name === 'login' || name === 'signup') && currentUser()) go('/profile'); } };
+  return { open(name) { if (name === 'history') openHistory(); if (name === 'profile') openProfile();
+    const u = currentUser(), fresh = u && !u.profile && !u.unread;
+    if (name === 'welcome') { if (!u) go('/signup'); else if (!fresh) go('/profile'); else if (!welcome.name.value) welcome.elements.name.value = u.name; }
+    else if (fresh && ['login', 'signup', 'profile', 'history'].includes(name)) go('/welcome'); else if (u && (name === 'login' || name === 'signup')) go('/profile');
+  } };
 }

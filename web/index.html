@@ -102,15 +102,25 @@ kitchen       41,100</code><p>The query runs on the database and you see the ans
     <h1 tabindex="-1">Your profile</h1>
     <div data-guest><p class="where">You are using AgentZero as a guest. Your history and settings stay in this browser.</p><div class="row"><a class="cta" href="#/signup">Create account</a><a class="cta line" href="#/login">Log in</a></div></div>
     <div data-member hidden>
-      <p class="where"><span data-email></span></p>
+      <div class="card"><div class="portrait"><span class="face big"></span></div><div><p class="who-name"></p><p class="where" data-email></p></div></div>
+      <dl class="stats"><div><dt data-stat="saved">0</dt><dd>saved questions</dd></div><div><dt data-stat="days">0</dt><dd>different days</dd></div><div><dt data-stat="since"></dt><dd>member since</dd></div></dl>
       <p class="unverified" hidden>Your email is not confirmed yet. Open the link we sent, or <button class="quiet" type="button" data-verify>send it again</button></p>
-      <form data-form="rename"><label class="field">Name<input name="name" autocomplete="name" maxlength="60" required></label><button class="cta line">Save name</button></form>
+      <h2>Picture</h2>
+      <div class="faces" role="group" aria-label="Choose a picture"></div>
+      <div class="row"><button class="cta line" type="button" data-upload>Upload a photo</button><input class="hide" type="file" accept="image/*" data-photo tabindex="-1" aria-label="Photo"></div>
+      <h2>Your details</h2>
+      <form data-form="details"><label class="field">What should we call you?<input name="name" autocomplete="name" maxlength="60" required></label>
+      <label class="field"><span>Phone number <small>optional</small></span><input name="phone" type="tel" autocomplete="tel" maxlength="20" pattern="[0-9+ \(\)\-]{7,20}" title="7 to 20 digits, for example +91 98765 43210"></label>
+      <label class="field"><span>What do you do? <small>optional</small></span><select name="work"><option value="">Choose one</option><option>Student</option><option>Developer or engineer</option><option>Data or analytics</option><option>Shop or business owner</option><option>Marketing or sales</option><option>Teacher or researcher</option><option>Something else</option></select></label>
+      <fieldset class="field"><legend>Do you know SQL?</legend><div class="pick"><label><input type="radio" name="level" value="none" required>No, just the answer</label><label><input type="radio" name="level" value="some">A little</label><label><input type="radio" name="level" value="good">Yes, show it to me</label></div></fieldset>
+      <label class="field"><span>About you <small>optional</small></span><textarea name="about" maxlength="300" rows="3"></textarea></label>
+      <button class="cta">Save details</button></form>
     </div>
     <p class="note" role="status"></p>
     <h2>Settings on this device</h2>
     <label class="switch"><input type="checkbox" data-setting="sql"><span>Always show the SQL with the answer</span></label>
     <label class="switch"><input type="checkbox" data-setting="calm"><span>Calm mode: stop the 3D movement</span></label>
-    <div data-member hidden><h2>Account</h2><div class="row"><button class="cta line" type="button" data-logout>Log out</button><button class="quiet" type="button" data-newpass>Change password</button><button class="quiet" type="button" data-remove>Delete account</button></div>
+    <div data-member hidden><h2>Account</h2><div class="row"><button class="cta line" type="button" data-logout>Log out</button><button class="quiet" type="button" data-newpass>Change password</button><button class="quiet" type="button" data-export>Download my data</button><button class="quiet" type="button" data-remove>Delete account</button></div>
       <div class="sure" hidden><p>This deletes your account and all your saved questions. It cannot be undone.</p><div class="row"><button class="cta" type="button" data-keep>Keep my account</button><button class="cta line" type="button" data-remove-now>Delete everything</button></div></div></div>
   </div>
 </div>
@@ -128,15 +138,27 @@ kitchen       41,100</code><p>The query runs on the database and you see the ans
 
 <!-- Create account -->
 <div class="view side" data-view="signup" data-title="Create account | AgentZero" data-shape="person" hidden>
-  <div class="panel"><h1 tabindex="-1">Create your account</h1><p class="off" hidden>Accounts are not switched on yet. You can use everything else as a guest.</p>
+  <div class="panel"><p class="count">Step 1 of 2</p><h1 tabindex="-1">Create your account</h1><p class="off" hidden>Accounts are not switched on yet. You can use everything else as a guest.</p>
     <form data-form="signup"><button class="cta line google" type="button" data-google>Continue with Google</button><p class="or">or use your email</p>
-      <label class="field">Name<input name="name" autocomplete="name" maxlength="60" required></label>
       <label class="field">Email<input name="email" type="email" autocomplete="email" required></label>
       <label class="field">Password, at least 8 characters<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-      <p class="fine">By creating an account you confirm that you are 18 or older. <a href="#/privacy">What we store</a></p>
+      <p class="fine">For ages 18 and over. <a href="#/privacy">What we store</a></p>
       <p class="note" role="alert"></p>
-      <button class="cta">Create account</button></form>
+      <button class="cta">Continue</button></form>
     <p class="swap">Have an account? <a href="#/login">Log in</a> or <a href="#/ask">continue as a guest</a></p></div>
+</div>
+
+<!-- The second step of a new account -->
+<div class="view side" data-view="welcome" data-title="About you | AgentZero" data-shape="ask" hidden>
+  <div class="panel"><p class="count">Step 2 of 2</p><h1 tabindex="-1">A little about you</h1>
+    <form data-form="welcome">
+      <label class="field">What should we call you?<input name="name" autocomplete="name" maxlength="60" required></label>
+      <label class="field">Date of birth<input name="date" type="date" autocomplete="bday" min="1901-01-01" required><small>To check that you are 18 or older. We keep only the year.</small></label>
+      <label class="field"><span>Phone number <small>optional</small></span><input name="phone" type="tel" autocomplete="tel" maxlength="20" pattern="[0-9+ \(\)\-]{7,20}" title="7 to 20 digits, for example +91 98765 43210"></label>
+      <label class="field"><span>What do you do? <small>optional</small></span><select name="work"><option value="">Choose one</option><option>Student</option><option>Developer or engineer</option><option>Data or analytics</option><option>Shop or business owner</option><option>Marketing or sales</option><option>Teacher or researcher</option><option>Something else</option></select></label>
+      <fieldset class="field"><legend>Do you know SQL?</legend><div class="pick"><label><input type="radio" name="level" value="none" required>No, just the answer</label><label><input type="radio" name="level" value="some">A little</label><label><input type="radio" name="level" value="good">Yes, show it to me</label></div></fieldset>
+      <p class="note" role="alert"></p>
+      <div class="row"><button class="cta">Start asking</button><button class="quiet" type="button" data-leave>Cancel and delete this account</button></div></form></div>
 </div>
 
 <!-- Privacy -->
@@ -144,8 +166,8 @@ kitchen       41,100</code><p>The query runs on the database and you see the ans
   <div class="panel prose"><h1 tabindex="-1">What happens to your data</h1>
     <h2>Questions you type</h2><p>They go to our server and then to Google Gemini, which writes the SQL. Google may keep them, and people at Google may read them to improve its products. Do not type anything private. The sample questions are answered inside the page and go nowhere.</p>
     <h2>As a guest</h2><p>Your history and settings are saved only in this browser. Clear them on the <a href="#/history">History</a> page, or by clearing your browser data.</p>
-    <h2>With an account</h2><p>Google Firebase stores your name, your email and your saved questions with their answers. Your password goes to Google and never reaches our server. Only you can open your history through this website. The person who runs AgentZero can see stored data in Firebase, for example to fix a problem.</p>
-    <h2>Leaving</h2><p>You can delete single questions, your whole history, or your account on the <a href="#/profile">Profile</a> page. Deleting the account deletes the saved questions too.</p></div>
+    <h2>With an account</h2><p>Google Firebase stores your email, your saved questions with their answers, and the details in your profile: your name, year of birth, picture, and anything optional you filled in, such as a phone number. We use them only for your profile, your settings and the age check. We do not call you, sell them or send them to Gemini. Your password goes to Google and never reaches our server. Only you can open your history through this website. The person who runs AgentZero can see stored data in Firebase, for example to fix a problem.</p>
+    <h2>Leaving</h2><p>You can download everything we keep about you, and delete single questions, your whole history, or your account. The <a href="#/profile">Profile</a> and <a href="#/history">History</a> pages have the buttons. Deleting the account deletes the saved questions too.</p></div>
 </div>
 </main>
 

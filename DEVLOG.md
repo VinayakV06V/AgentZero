@@ -6,6 +6,8 @@
   in, create account, privacy. Each page has its own shape (question mark, clock, key, person).
 - Guests' history stays in their browser. Members' history is in Firebase, where `firestore.rules`
   lets each member open only their own. Accounts stay off until `web/config.js` has a project.
+- A new account asks for name, age, SQL level, and optionally phone and work. The profile has avatars,
+  photo upload, numbers and a download of your data. A practice account works on localhost.
 - Speed: shapes change on the graphics card, the page draws less when frames come late and rests
   when nobody moves, and `GET /api/ask` wakes the server before the first question.
 

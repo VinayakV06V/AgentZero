@@ -1,6 +1,6 @@
 // Who is using the page, and where their history lives.
 // Guests: this browser only. Members: Firebase, loaded only when config.js has a project.
-import { firebase, makeBackend } from './config.js';
+import { emulators, firebase, practice } from './config.js';
 
 const HISTORY = 'az-history', SETTINGS = 'az-settings', MEMBER = 'az-member', KEEP = 50, MAX_ENTRY = 30000;
 const memory = {};   // used when the browser does not let us save (a private window, or storage is full)
@@ -20,7 +20,7 @@ const guest = {
   async clear() { write(HISTORY, []); },
 };
 
-let backend = null, user = null, settled = !firebase && !makeBackend, wake;
+let backend = null, user = null, settled = !firebase && !practice, wake;
 const listeners = new Set();
 export const ready = new Promise((ok) => { wake = ok; if (settled) ok(); });   // resolves when we know if someone is logged in
 export const accountsOn = !settled;
@@ -38,11 +38,23 @@ let loading = null;
 export function connect() {      // safe to call many times
   if (!accountsOn) return Promise.reject(new Error('off'));
   loading ??= (async () => {
-    backend = makeBackend ? await makeBackend() : (await import('./firebase-backend.js')).createBackend(firebase);
-    backend.onUser((u) => { user = u; settled = true; write(MEMBER, !!u); wake(); listeners.forEach((f) => f(u)); });
+    backend = firebase ? (await import('./firebase-backend.js')).createBackend(firebase, { emulators }) : (await import('./practice-backend.js')).createBackend();
+    let turn = 0;
+    backend.onUser(async (u) => {
+      const mine = ++turn;
+      if (u) try { u.profile = await backend.profile.get(); } catch { u.unread = true; }   // unread: we could not look, so do not ask everything again
+      if (mine !== turn) return;
+      if (u?.profile?.name) u.name = u.profile.name;
+      user = u; settled = true; write(MEMBER, !!u); wake(); listeners.forEach((f) => f(u));
+    });
     return backend;
   })().catch((e) => { loading = null; settled = true; wake(); listeners.forEach((f) => f(null)); throw e; });
   return loading;
+}
+
+export async function saveProfile(profile) {
+  await (await connect()).profile.save(profile);
+  user = { ...user, name: profile.name, profile, unread: false }; listeners.forEach((f) => f(user));
 }
 
 const WORDS = {

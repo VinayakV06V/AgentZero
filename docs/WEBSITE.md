@@ -25,6 +25,8 @@ Page shows the answer, with the SQL behind a button, and saves it in the visitor
 | 3D shapes | `web/scene.js` |
 | Question box | `web/ask.js` |
 | History, profile, log in | `web/pages.js`, `web/accounts.js`, `web/firebase-backend.js` |
+| Avatars and photos | `web/avatars.js` |
+| Practice account on your computer | `web/practice-backend.js` |
 | Accounts on or off | `web/config.js` |
 | Who may read which history | `firestore.rules` |
 | Question server | `src/agentzero/web.py`, started on Vercel by `api/ask.py` |
@@ -42,6 +44,10 @@ Put `GEMINI_API_KEY` in `.env`, then:
 ```bash
 python -m agentzero web   # http://localhost:8000
 ```
+
+On your computer, log in and create account work without Firebase: a practice account asks for no
+password and keeps everything in that browser. The online website never offers it. The sample
+questions work without a Gemini key too.
 
 ## Put it online (Vercel, free plan)
 
@@ -84,6 +90,11 @@ payment card: stay on the **Spark** plan.
    never goes in this file.
 7. Merge the change and wait for Vercel. Then create an account on the live site, ask a sample, and
    log in on your phone: the question should be in its history.
+
+A new account has two steps: email and password (or Google), then name, date of birth, how well they
+know SQL, and optionally phone and work. Only the year of birth is kept, and people under 18 are
+refused. The phone number is not checked by SMS, because Firebase needs a paid plan for that. Photos are
+made small in the browser and kept in the profile, because Firebase's file storage needs a paid plan.
 
 The free plan allows 20,000 saved and 50,000 read entries a day. After that, history stops until the
 next day, and asking still works.
