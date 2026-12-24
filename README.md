@@ -106,6 +106,7 @@ python -m agentzero ask --example world_1-0004 --lessons   # see which lessons w
 python -m agentzero remember  # store practised training questions + correct SQL in memory
 python -m agentzero memory    # what is in the memory
 python -m agentzero eval --examples   # test score with 3 similar solved questions per question
+python -m agentzero eval --samples   # test score when the agent sees the first rows of each table
 python -m agentzero eval --rules   # test score when the agent is told which columns to return
 python -m agentzero eval --repair   # test score when the agent may fix a query that gives an error
 python -m agentzero learn --rounds 4   # practise in rounds from an empty memory: the learning curve

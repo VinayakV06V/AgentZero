@@ -5,7 +5,11 @@
   4 had one or more extra columns, 3 lacked DISTINCT, 3 were SQL errors, 14 used other logic or
   tables, and in 6 the reference SQL itself looks wrong. No test question was looked at.
 - `eval --rules` / `ask --rules`: the agent is told to return only the columns asked for, in the
-  order the question mentions them. Off by default until measured.
+  order the question mentions them. In the system prompt they did almost nothing (practice 98/140 to
+  99/140, or 109 to 110 with column order ignored), so they now stand right after the question.
+  Off by default until the new place is measured.
+- `eval --samples` / `ask --samples`: the first 3 rows of each table go into the prompt, so the agent
+  sees how values are written. Large databases get fewer rows, to stay inside Ollama's 4,096 tokens.
 - Every score now has a second line that ignores column order, as Spider's official scoring does.
   The strict score is unchanged and stays the main one; the two are never compared with each other.
 

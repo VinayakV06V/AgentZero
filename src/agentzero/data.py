@@ -175,3 +175,45 @@ def get_schema(db_path: Path) -> str:
     finally:
         con.close()
     return "\n\n".join(r[0].strip() + ";" for r in rows)
+
+
+MAX_SAMPLE_CHARS = 4000  # about 2,000 tokens at most: a local model reads 4,096 in total
+
+
+def _short(value, width: int = 30) -> str:
+    if value is None:
+        return "NULL"
+    if isinstance(value, bytes):
+        return "(binary)"
+    text = " ".join(str(value).split())
+    return text if len(text) <= width else text[: width - 3] + "..."
+
+
+def get_sample_rows(db_path: Path, rows: int = 3, max_chars: int = MAX_SAMPLE_CHARS) -> str:
+    """The first rows of every table, so the agent sees what the values look like.
+
+    If that is too long, every table gets fewer rows. "" if not even one row each fits.
+    """
+    con = open_readonly(db_path)
+    con.text_factory = lambda raw: raw.decode("utf-8", errors="replace")
+    try:
+        tables = [r[0] for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND sql IS NOT NULL "
+            "AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        )]
+        found = []
+        for table in tables:
+            quoted = table.replace('"', '""')
+            cur = con.execute(f'SELECT * FROM "{quoted}" LIMIT {int(rows)}')
+            found.append((table, [c[0] for c in cur.description], cur.fetchall()))
+    finally:
+        con.close()
+    for n in range(rows, 0, -1):
+        text = "\n\n".join(
+            "\n".join([f"{table}: {' | '.join(columns)}",
+                       *(" | ".join(map(_short, row)) for row in sample[:n])])
+            for table, columns, sample in found
+        )
+        if len(text) <= max_chars:
+            return text
+    return ""

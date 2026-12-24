@@ -1,12 +1,13 @@
-"""The answer rules, and the second score that ignores column order."""
+"""The answer rules, the sample rows, and the second score that ignores column order."""
 
 import json
+import sqlite3
 
 import pytest
 
-from agentzero.agent import ANSWER_RULES, SYSTEM_PROMPT, SQLAgent
+from agentzero.agent import ANSWER_RULES, SQLAgent
 from agentzero.cli import main
-from agentzero.data import download_spider, load_examples
+from agentzero.data import download_spider, get_sample_rows, load_examples
 from agentzero.evaluate import format_summary, run_eval, summarize
 from agentzero.grader import grade, same_but_column_order
 from agentzero.llm import LLM, Completion
@@ -47,10 +48,10 @@ class Recorder:
     name = "recorder"
 
     def __init__(self):
-        self.systems = []
+        self.prompts = []
 
     def complete(self, model, system, prompt, max_tokens):
-        self.systems.append(system)
+        self.prompts.append(prompt)
         return Completion("SELECT 1")
 
 
@@ -58,7 +59,35 @@ def test_rules_are_only_sent_when_asked_for(examples):
     provider = Recorder()
     for rules in (False, True):
         SQLAgent(LLM(provider, "m"), rules=rules).answer("Q", examples[0].db_path)
-    assert provider.systems == [SYSTEM_PROMPT, SYSTEM_PROMPT + ANSWER_RULES]
+    plain, with_rules = provider.prompts
+    assert ANSWER_RULES not in plain
+    assert with_rules.index("### Question") < with_rules.index(ANSWER_RULES)
+    assert with_rules.endswith("### SQL")
+
+
+def test_sample_rows_are_only_shown_when_asked_for(examples):
+    provider = Recorder()
+    for samples in (False, True):
+        SQLAgent(LLM(provider, "m"), samples=samples).answer("Q", examples[0].db_path)
+    plain, with_samples = provider.prompts
+    assert "lamp" not in plain
+    assert "product: id | name | price\n1 | pen | 2.5\n2 | lamp | 30.0" in with_samples
+    assert with_samples.index("lamp") < with_samples.index("### Question")
+
+
+def test_sample_rows_shrink_to_fit(tmp_path):
+    db = tmp_path / "odd.sqlite"
+    con = sqlite3.connect(db)
+    con.execute('CREATE TABLE "odd ""name" (a TEXT, b BLOB)')
+    con.executemany('INSERT INTO "odd ""name" VALUES (?, ?)',
+                    [("x" * 99, b"1"), (None, None), ("two\nlines", b"3"), ("fourth", b"4")])
+    con.commit()
+    con.close()
+    lines = get_sample_rows(db).splitlines()
+    assert lines == ['odd "name: a | b', "x" * 27 + "... | (binary)", "NULL | NULL",
+                     "two lines | (binary)"]
+    assert get_sample_rows(db, max_chars=60).splitlines() == lines[:2]
+    assert get_sample_rows(db, max_chars=10) == ""
 
 
 def test_summary_keeps_the_strict_score_and_adds_the_second_one(examples):
@@ -78,7 +107,9 @@ def test_eval_command_accepts_rules(fake_spider, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("AGENTZERO_RUNS_DIR", str(tmp_path / "runs"))
     monkeypatch.setenv("AGENTZERO_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setattr("agentzero.data.DEFAULT_DB_IDS", ("shop", "zoo"))
-    assert main(["eval", "--split", "train", "--rules"]) == 0
-    assert "with the answer rules" in capsys.readouterr().out
-    saved = next((tmp_path / "runs").glob("*_train_rules/results.json"))
-    assert json.loads(saved.read_text(encoding="utf-8"))["rules"] is True
+    assert main(["eval", "--split", "train", "--rules", "--samples"]) == 0
+    out = capsys.readouterr().out
+    assert "with the answer rules" in out and "with the first rows" in out
+    saved = next((tmp_path / "runs").glob("*_train_rules_samples/results.json"))
+    info = json.loads(saved.read_text(encoding="utf-8"))
+    assert info["rules"] is True and info["samples"] is True

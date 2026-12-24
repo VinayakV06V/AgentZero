@@ -11,7 +11,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
-from agentzero.data import get_schema
+from agentzero.data import get_sample_rows, get_schema
 from agentzero.grader import QueryTimeout, run_query
 from agentzero.llm import LLM
 
@@ -25,7 +25,7 @@ SYSTEM_PROMPT = (
 # Extra instructions, off by default. They come from the mistakes on practice questions:
 # the right data with an extra column, or with the columns in another order.
 ANSWER_RULES = (
-    " Return only the columns the question asks for, in the order the question mentions them. "
+    "Return only the columns the question asks for, in the order the question mentions them. "
     "Do not add columns that are only needed for joining, counting or sorting."
 )
 
@@ -44,9 +44,17 @@ def build_prompt(
     schema: str,
     lessons: list[str] | None = None,
     examples: list[tuple[str, str]] | None = None,
+    samples: str = "",
+    rules: bool = False,
 ) -> str:
-    """The prompt: schema, optional lessons, optional worked examples (question, SQL), question."""
+    """The prompt: schema, then the optional parts, then the question.
+
+    `samples` are a few rows per table, `examples` are solved questions (question, SQL).
+    `rules` adds ANSWER_RULES after the question, where a small model follows them best.
+    """
     parts = [f"### Database schema\n{schema}"]
+    if samples:
+        parts.append(f"### First rows of each table\n{samples}")
     if lessons:
         tips = "\n".join(f"- {lesson}" for lesson in lessons)
         parts.append(
@@ -60,6 +68,8 @@ def build_prompt(
             "not the exact tables, unless the schema is the same)\n" + shown
         )
     parts.append(f"### Question\n{question}")
+    if rules:
+        parts.append(f"### Which columns to return\n{ANSWER_RULES}")
     parts.append("### SQL")
     return "\n\n".join(parts)
 
@@ -132,9 +142,10 @@ def extract_sql(reply: str) -> str:
 
 
 class SQLAgent:
-    def __init__(self, llm: LLM, repairs: int = 0, rules: bool = False):
+    def __init__(self, llm: LLM, repairs: int = 0, rules: bool = False, samples: bool = False):
         self.llm = llm
-        self.system = SYSTEM_PROMPT + (ANSWER_RULES if rules else "")
+        self.rules = rules  # add ANSWER_RULES to the prompt
+        self.samples = samples  # show the first rows of each table
         self.repairs = repairs  # most fixes to ask for when a query fails; 0 = never run it
 
     def answer(
@@ -144,8 +155,11 @@ class SQLAgent:
         lessons: list[str] | None = None,
         examples: list[tuple[str, str]] | None = None,
     ) -> AgentAnswer:
-        prompt = build_prompt(question, get_schema(db_path), lessons, examples)
-        raw = self.llm.ask(prompt, system=self.system)
+        samples = get_sample_rows(db_path) if self.samples else ""
+        prompt = build_prompt(
+            question, get_schema(db_path), lessons, examples, samples, self.rules
+        )
+        raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
         answer = AgentAnswer(sql=extract_sql(raw), prompt=prompt, raw=raw)
         return self._repair(answer, db_path) if self.repairs else answer
 
@@ -157,7 +171,7 @@ class SQLAgent:
             if not error:
                 break
             prompt = build_repair_prompt(task, answer.sql, error)
-            raw = self.llm.ask(prompt, system=self.system)
+            raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
             sql = extract_sql(raw)
             stuck = sql == answer.sql  # same query again: asking once more changes nothing
             answer = AgentAnswer(sql, prompt, raw, first_sql=first_sql, repairs=attempt)
