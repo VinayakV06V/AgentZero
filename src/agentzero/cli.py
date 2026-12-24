@@ -31,6 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument(
         "--repair", action="store_true", help="let the agent fix its SQL when the query fails"
     )
+    ask.add_argument(
+        "--rules", action="store_true", help="tell the agent which columns to return, and in what order"
+    )
     ev = sub.add_parser("eval", help="run the agent on all test questions and show the score")
     ev.add_argument(
         "--split", choices=("test", "train"), default="test", help="which questions to use"
@@ -46,6 +49,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ev.add_argument(
         "--repair", action="store_true", help="let the agent fix its SQL when a query fails"
+    )
+    ev.add_argument(
+        "--rules", action="store_true", help="tell the agent which columns to return, and in what order"
     )
     ev.add_argument("--top-k", type=int, default=3, help="lessons/examples per question")
     rf = sub.add_parser("reflect", help="turn failed training questions into lessons")
@@ -140,6 +146,7 @@ def cmd_ask(
     use_lessons: bool = False,
     use_examples: bool = False,
     repair: bool = False,
+    rules: bool = False,
 ) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, db_file, load_examples
@@ -180,7 +187,7 @@ def cmd_ask(
     try:
         llm = make_llm(s)
         pairs = [(e.question, e.gold_sql) for e in shown] or None
-        agent = SQLAgent(llm, repairs=MAX_REPAIRS if repair else 0)
+        agent = SQLAgent(llm, repairs=MAX_REPAIRS if repair else 0, rules=rules)
         result = agent.answer(question, db_path, lessons, pairs)
     except LLMError as err:
         print(f"error: {err}")
@@ -219,6 +226,7 @@ def cmd_eval(
     top_k: int = 3,
     use_examples: bool = False,
     repair: bool = False,
+    rules: bool = False,
 ) -> int:
     from agentzero.agent import SQLAgent
     from agentzero.data import DEFAULT_DB_IDS, load_examples, split_examples
@@ -269,6 +277,8 @@ def cmd_eval(
         print(f"with up to {top_k} of {n_lessons} lesson(s) per question")
     if use_examples:
         print(f"with up to {top_k} similar solved question(s) from {n_memory} in memory")
+    if rules:
+        print("with the answer rules: only the columns asked for, in the order asked")
     if repair:
         print(f"with self-repair: up to {MAX_REPAIRS} fixes when a query fails")
     print()
@@ -278,15 +288,16 @@ def cmd_eval(
         note = f"  repairs: {r.repairs}" if r.repairs else ""
         print(f"[{i:>3}/{len(chosen)}] {mark:<20} {r.id}  {r.seconds:.1f}s{note}")
 
-    agent = SQLAgent(llm, repairs=MAX_REPAIRS if repair else 0)
+    agent = SQLAgent(llm, repairs=MAX_REPAIRS if repair else 0, rules=rules)
     results = run_eval(
         agent, chosen, on_result=show, pick_lessons=pick, pick_examples=pick_examples
     )
     info = {"provider": s.provider, "model": s.model, "per_db": per_db, "seed": seed,
             "lessons": n_lessons, "memory": n_memory,
             "top_k": top_k if (use_lessons or use_examples) else 0,
-            "max_repairs": MAX_REPAIRS if repair else 0}
-    tags = (("lessons", use_lessons), ("examples", use_examples), ("repair", repair))
+            "rules": rules, "max_repairs": MAX_REPAIRS if repair else 0}
+    tags = (("lessons", use_lessons), ("examples", use_examples), ("rules", rules),
+            ("repair", repair))
     tag = "_".join(t for t, on in tags if on)
     run_dir = save_run(results, s.runs_dir, split, info, tag=tag)
     print()
@@ -628,11 +639,11 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_data(args.per_db, args.seed, args.check)
     if args.command == "ask":
         return cmd_ask(args.question, args.db, args.example, args.lessons, args.examples,
-                       args.repair)
+                       args.repair, args.rules)
     if args.command == "eval":
         return cmd_eval(
             args.split, args.limit, args.per_db, args.seed, args.lessons, args.top_k,
-            args.examples, args.repair,
+            args.examples, args.repair, args.rules,
         )
     if args.command == "reflect":
         return cmd_reflect(args.run)

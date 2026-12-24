@@ -22,6 +22,13 @@ SYSTEM_PROMPT = (
     "Reply with the query inside a ```sql code block and nothing else."
 )
 
+# Extra instructions, off by default. They come from the mistakes on practice questions:
+# the right data with an extra column, or with the columns in another order.
+ANSWER_RULES = (
+    " Return only the columns the question asks for, in the order the question mentions them. "
+    "Do not add columns that are only needed for joining, counting or sorting."
+)
+
 
 @dataclass
 class AgentAnswer:
@@ -125,8 +132,9 @@ def extract_sql(reply: str) -> str:
 
 
 class SQLAgent:
-    def __init__(self, llm: LLM, repairs: int = 0):
+    def __init__(self, llm: LLM, repairs: int = 0, rules: bool = False):
         self.llm = llm
+        self.system = SYSTEM_PROMPT + (ANSWER_RULES if rules else "")
         self.repairs = repairs  # most fixes to ask for when a query fails; 0 = never run it
 
     def answer(
@@ -137,7 +145,7 @@ class SQLAgent:
         examples: list[tuple[str, str]] | None = None,
     ) -> AgentAnswer:
         prompt = build_prompt(question, get_schema(db_path), lessons, examples)
-        raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
+        raw = self.llm.ask(prompt, system=self.system)
         answer = AgentAnswer(sql=extract_sql(raw), prompt=prompt, raw=raw)
         return self._repair(answer, db_path) if self.repairs else answer
 
@@ -149,7 +157,7 @@ class SQLAgent:
             if not error:
                 break
             prompt = build_repair_prompt(task, answer.sql, error)
-            raw = self.llm.ask(prompt, system=SYSTEM_PROMPT)
+            raw = self.llm.ask(prompt, system=self.system)
             sql = extract_sql(raw)
             stuck = sql == answer.sql  # same query again: asking once more changes nothing
             answer = AgentAnswer(sql, prompt, raw, first_sql=first_sql, repairs=attempt)

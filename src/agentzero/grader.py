@@ -31,6 +31,7 @@ class Grade:
     detail: str = ""
     expected_sample: list[tuple] = field(default_factory=list)
     got_sample: list[tuple] = field(default_factory=list)
+    column_order_only: bool = False  # wrong only because the columns are in another order
 
     @property
     def passed(self) -> bool:
@@ -110,6 +111,34 @@ def rows_match(expected: list[tuple], got: list[tuple], ordered: bool) -> bool:
     return Counter(map(repr, exp)) == Counter(map(repr, act))
 
 
+def same_but_column_order(expected: list[tuple], got: list[tuple], ordered: bool) -> bool:
+    """True if some reordering of the columns of `got` gives exactly the expected rows.
+
+    Spider's official scoring ignores column order; ours is stricter and only reports this.
+    """
+    exp, act = _norm_rows(expected), _norm_rows(got)
+    if not exp or len(exp) != len(act) or len(exp[0]) != len(act[0]):
+        return False
+    width = len(exp[0])
+
+    def matches(order: list[int]) -> bool:
+        """Do the chosen columns of `act` agree with the first len(order) columns of `exp`?"""
+        left = [row[: len(order)] for row in exp]
+        right = [tuple(row[c] for c in order) for row in act]
+        if ordered:
+            return left == right
+        return Counter(map(repr, left)) == Counter(map(repr, right))
+
+    def search(order: list[int]) -> bool:
+        if len(order) == width:
+            return True
+        return any(
+            matches([*order, c]) and search([*order, c]) for c in range(width) if c not in order
+        )
+
+    return search([])
+
+
 def grade(pred_sql: str, gold_sql: str, db_path: Path, timeout_s: float = 5.0) -> Grade:
     if not pred_sql.strip():
         return Grade(EMPTY, "the agent returned no SQL")
@@ -131,9 +160,13 @@ def grade(pred_sql: str, gold_sql: str, db_path: Path, timeout_s: float = 5.0) -
     detail = f"expected {len(expected)} row(s), got {len(got)}"
     if ordered and len(expected) == len(got) and rows_match(expected, got, ordered=False):
         detail = "right rows, wrong order"
+    column_order_only = same_but_column_order(expected, got, ordered)
+    if column_order_only:
+        detail = "right data, columns in a different order"
     return Grade(
         WRONG_ROWS,
         detail,
         expected_sample=expected[:SAMPLE_ROWS],
         got_sample=got[:SAMPLE_ROWS],
+        column_order_only=column_order_only,
     )

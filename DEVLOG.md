@@ -1,5 +1,14 @@
 # Dev log
 
+## 2026-12-24: answer rules and a second score
+- Sorted the 41 practice mistakes by cause: 11 had the right data with the columns in another order,
+  4 had one or more extra columns, 3 lacked DISTINCT, 3 were SQL errors, 14 used other logic or
+  tables, and in 6 the reference SQL itself looks wrong. No test question was looked at.
+- `eval --rules` / `ask --rules`: the agent is told to return only the columns asked for, in the
+  order the question mentions them. Off by default until measured.
+- Every score now has a second line that ignores column order, as Spider's official scoring does.
+  The strict score is unchanged and stays the main one; the two are never compared with each other.
+
 ## 2026-12-24: self-repair for failed SQL
 - `eval --repair` / `ask --repair`: the agent runs its query (read-only). If SQLite gives an error,
   a timeout, or there is no SQL at all, the agent sees its own query and the error message and
@@ -7,7 +16,8 @@
 - It never sees the correct SQL or whether the rows are right, so wrong rows are not repaired.
 - `eval --repair` prints the score with and without repair from one run. `results.json` records
   `first_sql` and `repairs` for each question.
-- Off by default until it is measured on the laptop against the fair baseline of 44/60.
+- Measured on the laptop: test 44/60 without and with repair, practice 98/140 to 99/140. Only 1 of the
+  16 wrong test answers is an SQL error, so it stays off by default.
 
 ## 2026-12-24: bug check
 Skill (version 1.1.1, needs a new zip):

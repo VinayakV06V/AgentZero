@@ -43,6 +43,7 @@ class QuestionResult:
     examples_used: list[str] = field(default_factory=list)  # ids of worked examples shown
     first_sql: str = ""  # the query before self-repair, "" if nothing was repaired
     repairs: int = 0  # how many times the agent was asked to fix its query
+    column_order_only: bool = False  # right data, only the columns are in another order
 
     @property
     def passed(self) -> bool:
@@ -65,7 +66,7 @@ def run_eval(
     results = []
     for i, ex in enumerate(examples, start=1):
         start = time.perf_counter()
-        sql, first_sql, repairs = "", "", 0
+        sql, first_sql, repairs, column_order_only = "", "", 0, False
         if pick_lessons:
             lessons = pick_lessons(ex)
         shown = pick_examples(ex) if pick_examples else []
@@ -77,7 +78,7 @@ def run_eval(
                 answer = agent.answer(ex.question, ex.db_path, lessons)
             sql, first_sql, repairs = answer.sql, answer.first_sql, answer.repairs
             g = grade(sql, ex.gold_sql, ex.db_path)
-            status, detail = g.status, g.detail
+            status, detail, column_order_only = g.status, g.detail, g.column_order_only
         except LLMError as err:
             status, detail = LLM_ERROR, str(err)
         except (sqlite3.Error, QueryTimeout) as err:  # one bad question must not lose the run
@@ -95,6 +96,7 @@ def run_eval(
             examples_used=[e.id for e in shown],
             first_sql=first_sql,
             repairs=repairs,
+            column_order_only=column_order_only,
         )
         results.append(result)
         if on_result:
@@ -116,6 +118,7 @@ def summarize(results: list[QuestionResult]) -> dict:
         "total": total,
         "passed": passed,
         "score": round(passed / total, 4) if total else 0.0,
+        "passed_any_column_order": passed + sum(r.column_order_only for r in results),
         "by_db": dict(sorted(by_db.items())),
         "failures": dict(failures.most_common()),
     }
@@ -166,6 +169,8 @@ def format_summary(summary: dict) -> str:
     """The summary as a few readable lines."""
     lines = [
         f"score: {summary['passed']}/{summary['total']} ({summary['score']:.0%})",
+        (f"if column order is ignored, as Spider does: "
+         f"{summary['passed_any_column_order']}/{summary['total']}"),
         "",
         "per database:",
     ]
