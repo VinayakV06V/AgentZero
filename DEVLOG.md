@@ -3,6 +3,9 @@
 ## 2026-12-24: Gemini, to compare a stronger model
 - Practice scores with the local 7B model: 98/140 plain, 99 with sample rows, 99 with the answer
   rules, 100 with both. That is within luck, so prompts are not what holds it back.
+- Gemini on the 140 practice questions: 104 plain, 109 with `--rules --samples` (114 and 118 with
+  column order ignored). So the stronger model gains 6 over the 7B model, and the two switches,
+  which did almost nothing for the 7B model, add 5 more. The test questions are not used here.
 - New provider `gemini` (default `gemini-3.5-flash-lite`, free tier, no SDK). It keeps to the free
   tier's speed, waits when Google is busy and stops when the day's free requests are used up.
 - `eval` says so when questions got no answer from the model, since that score is not final.
