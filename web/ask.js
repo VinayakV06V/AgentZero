@@ -58,15 +58,30 @@ export function createAsk(view, stage) {
     const line = (tag, cells) => { const tr = document.createElement('tr'); cells.forEach((v) => { const c = document.createElement(tag); c.textContent = tag === 'th' ? v : cellText(v, false); tr.append(c); }); return tr; };
     grid.append(line('th', t.columns.map((c) => c.name)), ...t.rows.map((r) => line('td', r))); wrap.append(h, grid); return wrap;
   }
-  async function take(files) {
-    if (!files.length || drop.getAttribute('aria-busy') === 'true') return;
-    drop.setAttribute('aria-busy', true); $$('[data-choose]', mine).forEach((b) => { b.disabled = true; }); say('Opening your file...'); stage?.show('sphere', null, { fast: true });
-    let problem = ''; try { await own.open(files); } catch (e) { problem = e.message || 'That file could not be opened.'; }
+  function details() {                       // what is open, and what was done to it
+    const d = own.data, rows = d.tables.reduce((n, t) => n + t.count, 0), parts = own.files.map((f, i) => {
+      const li = document.createElement('li'), name = document.createElement('b'), n = d.parts[i].length, off = document.createElement('button'); name.textContent = f.name; li.append(name);
+      if (n > 1) li.append(` ${n} tables`);
+      if (own.files.length > 1) { off.type = 'button'; off.className = 'quiet'; off.textContent = 'Remove'; off.setAttribute('aria-label', `Remove ${f.name}`); off.onclick = () => load(own.files.filter((x) => x !== f)); li.append(off); }
+      return li;
+    });
+    $('.files', mine).replaceChildren(...parts); $('[data-size]', mine).textContent = `${own.files.length > 1 ? `${own.files.length} files, ` : ''}${d.tables.length} ${d.tables.length === 1 ? 'table' : 'tables'}, ${rows.toLocaleString('en-US')} rows`;
+    $('.notes', mine).replaceChildren(...d.notes.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; })); $('.tables', mine).replaceChildren(...d.tables.map(preview));
+  }
+  // Guests use one file at a time. Members add as many as they like to the ones already open.
+  function take(files) {
+    if (!files.length) return;
+    if ($('[data-member]', mine).hidden) return load(files.slice(0, 1), files.length > 1 ? `Guests can use 1 file at a time, so only ${files[0].name} was opened. Log in to use many files together.` : '');
+    const same = (a, b) => a.name === b.name && a.size === b.size; return load([...own.files.filter((a) => !files.some((b) => same(a, b))), ...files]);
+  }
+  async function load(files, tip = '') {
+    if (drop.getAttribute('aria-busy') === 'true') return;
+    drop.setAttribute('aria-busy', true); $$('[data-choose]', mine).forEach((b) => { b.disabled = true; }); say(files.length > 1 ? 'Opening your files...' : 'Opening your file...'); stage?.show('sphere', null, { fast: true });
+    let problem = ''; try { await own.open(files); } catch (e) { problem = e.message || 'That could not be opened.'; }
     drop.removeAttribute('aria-busy'); $$('[data-choose]', mine).forEach((b) => { b.disabled = false; }); known.clear();
     if (source !== 'mine') return;
-    use('mine'); say(problem); const d = own.data; stage?.show(d ? 'data' : 'ask'); if (!d) return;
-    const rows = d.tables.reduce((n, t) => n + t.count, 0); $('[data-file]', mine).textContent = d.name; $('[data-size]', mine).textContent = `${d.tables.length} ${d.tables.length === 1 ? 'table' : 'tables'}, ${rows.toLocaleString('en-US')} rows`;
-    $('.notes', mine).replaceChildren(...d.notes.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; })); $('.tables', mine).replaceChildren(...d.tables.map(preview)); input.focus({ preventScroll: true });
+    use('mine'); say(problem || tip); const d = own.data; stage?.show(d ? 'data' : 'ask'); if (!d) return;
+    details(); input.focus({ preventScroll: true });
   }
   $$('[data-choose]', mine).forEach((b) => { b.onclick = () => file.click(); });
   file.onchange = () => { const list = [...file.files]; file.value = ''; take(list); };
@@ -151,6 +166,7 @@ export function createAsk(view, stage) {
       else if (kind === 'saved') history.list().then((all) => { const x = all.find((e) => e.id === id); if (x) { turn++; input.value = x.q; show(x, `Saved on ${new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`); } else say('That saved answer is gone.'); }).catch(() => say('Your history could not be opened.'));
       else if (!box.classList.contains('thinking') && answer.hidden) stage?.show('ask');
     },
-    clear() { turn++; known.clear(); own.close(); use(source); },
+    // someone logged in or out: a guest who logs in keeps the open file
+    clear(keep) { turn++; known.clear(); if (!keep) own.close(); use(source); if (keep && own.data) details(); },
   };
 }

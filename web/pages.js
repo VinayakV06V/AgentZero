@@ -12,7 +12,7 @@ export function createPages({ onCalm, onSwitch }) {
   /* who is here */
   let last;
   if (wasMember) {   // show a member their own buttons at once; the picture and the profile wait for Firebase
-    $$('[data-guest]').forEach((e) => { e.hidden = true; }); $$('[data-view=home] [data-member], [data-view=about] [data-member]').forEach((e) => { e.hidden = false; });
+    $$('[data-guest]').forEach((e) => { e.hidden = true; }); $$('[data-view=home] [data-member], [data-view=about] [data-member], [data-view=ask] [data-member]').forEach((e) => { e.hidden = false; });
   }
   onUser((u) => {
     $$('[data-guest]').forEach((e) => { e.hidden = !!u; }); $$('[data-member]').forEach((e) => { e.hidden = !u; });
@@ -22,7 +22,7 @@ export function createPages({ onCalm, onSwitch }) {
       $$('.faces button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.face === (u.profile?.picture || '')));
       $('.unverified').hidden = u.confirmed || !u.password; $('[data-newpass]').hidden = !u.password;
     }
-    if (last !== undefined && last !== (u?.id ?? null)) { onSwitch(); if (!view('history').hidden) openHistory(); }
+    if (last !== undefined && last !== (u?.id ?? null)) { onSwitch(last === null); if (!view('history').hidden) openHistory(); }
     if (last !== (u?.id ?? null) && !view('profile').hidden) openProfile();
     last = u?.id ?? null;
     if (u && !u.profile && !u.unread) go('/welcome');

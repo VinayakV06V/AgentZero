@@ -103,7 +103,7 @@ def outline(tables) -> tuple[str, str]:
 
     if not isinstance(tables, list) or not 0 < len(tables) <= MAX_TABLES:
         raise ValueError("wrong number of tables")
-    creates, examples, total = [], [], 0
+    creates, examples, total, alike = [], [], 0, {}
     for table in tables:
         if not isinstance(table, dict) or not isinstance(table.get("columns"), list):
             raise TypeError("a table has no columns")
@@ -128,11 +128,14 @@ def outline(tables) -> tuple[str, str]:
             raise ValueError("wrong number of columns")
         table_name = name(table.get("name"))
         creates.append(f'CREATE TABLE "{table_name}" (\n' + ",\n".join(lines) + "\n);")
+        alike.setdefault(tuple(names), []).append(f'"{table_name}"')
         rows = table.get("rows")
         if isinstance(rows, list) and rows:
             shown = [" | ".join(" ".join(str(v).split())[:30] for v in r)
                      for r in rows[:3] if isinstance(r, list)]
             examples.append("\n".join([f"{table_name}: {' | '.join(names)}", *shown]))
+    creates += [f"/* {', '.join(same)} have the same columns: UNION ALL puts them together */"
+                for same in alike.values() if len(same) > 1]
     return "\n\n".join(creates), "\n\n".join(examples)[:6000]
 
 

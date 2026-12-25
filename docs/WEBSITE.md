@@ -38,20 +38,26 @@ Page shows the answer, with the SQL behind a button, and saves it in the visitor
 (Apache 2.0), cut down the same way. It loads only when accounts are on.
 
 `web/vendor/tables.min.js` holds [sql.js](https://sql.js.org) 1.17.0, [read-excel-file](https://gitlab.com/catamphetamine/read-excel-file)
-9.3.32 and [Papa Parse](https://www.papaparse.com) 5.7.2 (all MIT); `web/vendor/sqlite.wasm` is sql.js's SQLite.
+9.3.32 and [Papa Parse](https://www.papaparse.com) 5.7.2 and [fflate](https://github.com/101arrowz/fflate) 0.8.4 (all MIT); `web/vendor/sqlite.wasm` is sql.js's SQLite.
 
 ## A visitor's own data
 
-"My own data" on the Ask page opens Excel (.xlsx), CSV and SQLite files, up to 40 MB.
+"My own data" on the Ask page opens Excel (.xlsx), CSV, Word (.docx, tables only) and
+SQLite files, up to 40 MB together. Guests use one file at a time; members open many and ask one question
+about all of them.
 
 | What | Where it goes |
 |---|---|
 | The file and the rows of the answer | Nowhere. SQLite runs inside the visitor's browser (`web/data-worker.js`) |
-| The question, table and column names, and how columns are written (dates, Yes/No, lists) | Our server, then Google Gemini, which writes the SQL |
+| The question, table and column names, and how columns are written (dates, Yes/No, lists), and which columns match between files | Our server, then Google Gemini, which writes the SQL |
 | 3 example rows of each table | The same way, only if the visitor switches it on |
 
 - `web/tables.js` tidies spreadsheets: it finds the heading row, leaves out a total line at the bottom,
   and reads amounts like "₹ 1,20,000" and dates like 05/06/2026 (day first). The page says what it changed.
+- `web/data-worker.js` connects files by their values: it links `customer_id` in one file to `id` in another
+  when the values match, and points out files with the same columns (January, February). The page lists the
+  links it found. Files with no column in common cannot be mixed in one question.
+- The one-file limit for guests is only in the page. It protects nothing, since files never reach the server.
 - The database is read-only while questions run, and a query is stopped after 10 seconds.
 - These answers are not saved in the history.
 - The 47/60 score was measured on the Spider test with example rows, not on visitors' files. Expect

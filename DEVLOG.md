@@ -1,6 +1,8 @@
 # Dev log
 
-## 2026-12-25: ask your own Excel, CSV or SQLite file
+## 2026-12-25: ask your own Excel, CSV, Word or SQLite files
+- Members can open many files and ask across them; guests use one at a time. Matching columns are found
+  from the values and sent as links, because the names alone (`ID`, `Customer ID`) can mislead.
 - "My own data" on the Ask page. The file opens in the browser and is never uploaded: only the
   question and the table and column names are sent, plus 3 example rows if the visitor allows it.
 - The server returns only SQL. It runs on the visitor's side in SQLite (WebAssembly), read-only, with

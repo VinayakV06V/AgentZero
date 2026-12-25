@@ -1,9 +1,9 @@
-// Checks web/tables.js. Run by tests/test_web.py, or alone: node tests/tables_check.mjs
+// Checks web/tables.js and web/word.js. Run by tests/test_web.py, or alone: node tests/tables_check.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const code = readFileSync(new URL('../web/tables.js', import.meta.url), 'utf8');
-const { shape, toDate, toNumber } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+const load = (name) => import(`data:text/javascript,${encodeURIComponent(readFileSync(new URL(`../web/${name}`, import.meta.url), 'utf8'))}`);
+const { shape, toDate, toNumber } = await load('tables.js'), { wordTables } = await load('word.js');
 
 const numbers = { '1,20,000': 120000, '(500)': -500, '₹ 1,000.50': 1000.5, 'Rs. 500': 500, 'Rs.1.5': 1.5, '45%': 45, '-₹3': -3, ' $5 ': 5 };
 for (const [text, n] of Object.entries(numbers)) assert.equal(toNumber(text), n, text);
@@ -29,3 +29,10 @@ assert.deepEqual(shape([['City', 2024, 2025], ['Pune', 1, 2]], 't').columns.map(
 assert.deepEqual(shape([[1, 2], [3, 4]], 't').rows, [[1, 2], [3, 4]]);
 assert.equal(shape([['order', 'b'], ['x', 'y']], 't').columns[0].name, 'order_');
 assert.equal(shape([[], [null, '']], 't'), null);
+
+// Word: a merged heading, split text, a table inside a cell, and text outside tables
+const cell = (inside) => `<w:tc>${inside}</w:tc>`, text = (t) => `<w:p w:id="1"><w:pPr/><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+const inner = `<w:tbl><w:tr>${cell(text('in'))}</w:tr></w:tbl>`;
+assert.deepEqual(wordTables(`<w:body>${text('Prices')}<w:tbl><w:tblPr/><w:tr>${cell(`<w:tcPr><w:gridSpan w:val="2"/></w:tcPr>${text('Item')}`)}</w:tr><w:tr>${cell('<w:p><w:r><w:t>Tea &amp;</w:t></w:r><w:r><w:t> more</w:t></w:r></w:p>')}${cell(text('5') + inner)}</w:tr></w:tbl></w:body>`),
+  [[['Item', ''], ['Tea & more', '5 in']]]);
+assert.deepEqual(wordTables(`<w:body>${text('only text')}</w:body>`), []);
