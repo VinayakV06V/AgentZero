@@ -1,5 +1,6 @@
 // The question box: the answer first, the SQL when you ask for it.
 import { history, settings } from './accounts.js';
+import { createMyData } from './mydata.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
@@ -35,10 +36,45 @@ export function headline(x) {
 const under = (x) => (x.rows.length === 1 && x.columns.length === 1 ? words(x.columns[0]) : comparable(x) && !x.more && !/^\d+ rows$/.test(headline(x)) ? `highest ${words(x.columns[1])}, of ${x.rows.length}` : '');
 
 export function createAsk(view, stage) {
-  const box = $('.tool', view), input = $('input', box), note = $('.note', box), send = $('form button', box), answer = $('.answer', box);
+  const box = $('.tool', view), input = $('form input', box), note = $('.note', box), send = $('form button', box), answer = $('.answer', box);
   const sqlBtn = $('.sqlbtn', box), fold = $('.fold', box), pre = $('pre', box), copy = $('.copy', box);
   const known = new Map();   // answers from this visit: asking again is instant
   let turn = 0;              // a late answer to an older question is thrown away
+
+  /* the sample shop, or the visitor's own file */
+  const own = createMyData(), mine = $('.mine', box), drop = $('.drop', mine), loaded = $('.loaded', mine), file = $('[type=file]', mine), form = $('form', box), examples = $('[data-examples]', mine);
+  let source = 'shop';
+  const chips = (list, tap) => $('.asks', box).replaceChildren(...list.map((q) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.setAttribute('aria-pressed', 'false'); b.onclick = () => tap(q); return b; }));
+  function use(next) {
+    source = next; const yours = next === 'mine', d = own.data;
+    $$('[data-source]', box).forEach((b) => b.setAttribute('aria-pressed', b.dataset.source === next)); $('h1', box).textContent = yours ? 'Ask your own data' : 'Ask the sample shop';
+    mine.hidden = !yours; drop.hidden = !!d; loaded.hidden = !d; form.hidden = yours && !d; $$('[data-shop]', box).forEach((e) => { e.hidden = yours; }); $$('[data-mine]', box).forEach((e) => { e.hidden = !yours; });
+    input.placeholder = yours ? 'Ask in plain English' : 'For example: orders in each month';
+    if (yours) chips(d ? d.ideas : [], (q) => { input.value = q; ask(q); }); else chips(SAMPLES.map((x) => x.q), (q) => { plain(); ready(SAMPLES.find((x) => x.q === q)); });
+    turn++; busy(false); say(''); input.value = ''; answer.hidden = true;
+  }
+  function preview(t) {
+    const h = document.createElement('h3'), grid = document.createElement('table'), wrap = document.createElement('div'); h.textContent = `${t.name}, ${t.count.toLocaleString('en-US')} rows`;
+    const line = (tag, cells) => { const tr = document.createElement('tr'); cells.forEach((v) => { const c = document.createElement(tag); c.textContent = tag === 'th' ? v : cellText(v); tr.append(c); }); return tr; };
+    grid.append(line('th', t.columns.map((c) => c.name)), ...t.rows.map((r) => line('td', r))); wrap.append(h, grid); return wrap;
+  }
+  async function take(files) {
+    if (!files.length || drop.getAttribute('aria-busy') === 'true') return;
+    drop.setAttribute('aria-busy', true); $$('[data-choose]', mine).forEach((b) => { b.disabled = true; }); say('Opening your file...'); stage?.show('sphere', null, { fast: true });
+    let problem = ''; try { await own.open(files); } catch (e) { problem = e.message || 'That file could not be opened.'; }
+    drop.removeAttribute('aria-busy'); $$('[data-choose]', mine).forEach((b) => { b.disabled = false; }); known.clear();
+    if (source !== 'mine') return;
+    use('mine'); say(problem); const d = own.data; stage?.show(d ? 'data' : 'ask'); if (!d) return;
+    const rows = d.tables.reduce((n, t) => n + t.count, 0); $('[data-file]', mine).textContent = d.name; $('[data-size]', mine).textContent = `${d.tables.length} ${d.tables.length === 1 ? 'table' : 'tables'}, ${rows.toLocaleString('en-US')} rows`;
+    $('.notes', mine).replaceChildren(...d.notes.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; })); $('.tables', mine).replaceChildren(...d.tables.map(preview)); input.focus({ preventScroll: true });
+  }
+  $$('[data-choose]', mine).forEach((b) => { b.onclick = () => file.click(); });
+  file.onchange = () => { const list = [...file.files]; file.value = ''; take(list); };
+  view.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); }); view.addEventListener('dragleave', () => drop.classList.remove('over'));
+  view.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const list = [...e.dataTransfer.files]; if (list.length) { if (source !== 'mine') use('mine'); take(list); } });
+  $$('[data-source]', box).forEach((b) => { b.onclick = () => { const next = b.dataset.source; if (next === source) return; use(next); window.history.replaceState(window.history.state, '', next === 'mine' ? '#/ask/mine' : '#/ask'); stage?.show(next === 'mine' && own.data ? 'data' : 'ask'); }; });
+  examples.onchange = () => known.clear();      // the next answer may be a better one
+
   const say = (text) => { note.textContent = text; };
   const busy = (on) => { send.disabled = on; box.setAttribute('aria-busy', on); box.classList.toggle('thinking', on); };
   const mark = (q) => $$('.asks button', box).forEach((b) => b.setAttribute('aria-pressed', b.textContent === q));
@@ -77,37 +113,44 @@ export function createAsk(view, stage) {
   const keep = (x) => history.add({ id: crypto.randomUUID(), at: Date.now(), q: x.q, sql: x.sql, columns: x.columns, rows: x.rows, more: !!x.more }).catch(() => say('This answer could not be saved to your history.'));
 
   // The address stops naming a sample once you ask something else.
-  const plain = () => { if (/^#\/ask\/./.test(location.hash)) window.history.replaceState(window.history.state, '', '#/ask'); };
+  const plain = () => { if (/^#\/ask\/(sample|saved)/.test(location.hash)) window.history.replaceState(window.history.state, '', '#/ask'); };
 
   function ready(x) { turn++; input.value = x.q; show(x); keep(x); }
 
   async function ask(q) {
     plain();
-    const same = SAMPLES.find((s) => s.q.toLowerCase() === q.toLowerCase()) || known.get(q.toLowerCase());
-    if (same) return ready(same);
-    const mine = ++turn, t0 = performance.now(); busy(true); mark(null); answer.hidden = true; say('Reading the tables and writing the query...'); stage?.show('sphere', null, { fast: true });
+    const mineToo = source === 'mine', key = source + q.toLowerCase(), same = (!mineToo && SAMPLES.find((s) => s.q.toLowerCase() === q.toLowerCase())) || known.get(key);
+    if (same && !mineToo) return ready(same);
+    if (same) { turn++; busy(false); return show(same); }
+    const now = ++turn, t0 = performance.now(); busy(true); mark(null); answer.hidden = true; say('Reading the tables and writing the query...'); stage?.show('sphere', null, { fast: true });
     let x;
     try {
-      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }), signal: AbortSignal.timeout(65000) });
+      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mineToo ? { question: q, tables: own.outline(examples.checked) } : { question: q }), signal: AbortSignal.timeout(65000) });
       const json = res.headers.get('content-type')?.includes('json');   // the firewall's "too many" page is not JSON
       x = res.status === 429 && !json ? { error: 'That was a lot of questions. Please wait a few minutes. The sample questions still work.' } : await res.json();
     } catch { x = { error: 'AgentZero could not be reached. Please try again. The sample questions still work.' }; }
-    if (mine !== turn) return;
-    x.q = q; show(x, x.error ? '' : `Answered in ${((performance.now() - t0) / 1000).toFixed(1)} seconds`);
-    if (!x.error) { known.set(q.toLowerCase(), x); keep(x); }
+    if (now !== turn) return;
+    if (mineToo && x.sql && !x.error) {      // the query runs here, on the visitor's own computer
+      try { x = { ...x, ...await own.run(x.sql) }; } catch (e) { x.error = e.message || 'This SQL did not run on your data, so there is no answer. Try asking in another way, with the column names from your tables.'; }
+      if (now !== turn) return;
+    }
+    x.q = q; show(x, x.error ? '' : mineToo && !examples.checked && x.rows.every((r) => r.every((v) => v === null || v === 0)) ? 'If that looks wrong, let Gemini see 3 example rows (the switch above) and ask again.' : `Answered in ${((performance.now() - t0) / 1000).toFixed(1)} seconds`);
+    if (!x.error) { known.set(key, x); if (!mineToo) keep(x); }
   }
 
-  SAMPLES.forEach((x) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x.q; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { plain(); ready(x); }; $('.asks', box).append(b); });
+  use('shop');
   $('form', box).onsubmit = (e) => { e.preventDefault(); const q = input.value.trim(); if (send.disabled) return; if (!q) { say('Please type a question first.'); input.focus(); return; } ask(q); };
 
   let warm = false;
   return {
     open([kind, id]) {
       if (!warm) { warm = true; fetch('/api/ask').catch(() => {}); }   // wakes the server, so the first question does not wait for it
-      if (kind === 'sample' && SAMPLES[id - 1]) ready(SAMPLES[id - 1]);
+      if ((kind === 'mine') !== (source === 'mine')) { if (kind || !own.data) use(kind === 'mine' ? 'mine' : 'shop'); }
+      if (kind === 'mine') stage?.show(own.data ? 'data' : 'ask');
+      else if (kind === 'sample' && SAMPLES[id - 1]) ready(SAMPLES[id - 1]);
       else if (kind === 'saved') history.list().then((all) => { const x = all.find((e) => e.id === id); if (x) { turn++; input.value = x.q; show(x, `Saved on ${new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`); } else say('That saved answer is gone.'); }).catch(() => say('Your history could not be opened.'));
       else if (!box.classList.contains('thinking') && answer.hidden) stage?.show('ask');
     },
-    clear() { turn++; known.clear(); busy(false); mark(null); say(''); input.value = ''; answer.hidden = true; },
+    clear() { turn++; known.clear(); own.close(); use(source); },
   };
 }

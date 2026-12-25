@@ -3,7 +3,9 @@
 import http.client
 import importlib.util
 import json
+import shutil
 import sqlite3
+import subprocess
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -133,7 +135,7 @@ def test_a_busy_port_is_explained():
 
 @pytest.mark.parametrize("status, kwargs", [
     (400, {"body": "[1]"}), (400, {"body": "not json"}), (400, {"body": '{"question": 5}'}),
-    (404, {"path": "/api/other"}), (413, {"body": "x" * 5000}),
+    (404, {"path": "/api/other"}), (413, {"body": "x" * 200_000}),
     (415, {"Content_Type": "text/plain"}),
     (403, {"x_vercel_ip_country": "DE"}), (200, {"x_vercel_ip_country": "IN"}),
 ])
@@ -174,3 +176,61 @@ def test_shop_is_the_demo_database(tmp_path):
             con.close()
 
     assert dump(web.SHOP) == dump(demo.build(tmp_path / "shop.sqlite"))
+
+
+# --- a visitor's own file: the server only sees names ---
+
+TABLES = [
+    {"name": "Sales 2026", "columns": [
+        {"name": "id", "type": "INTEGER", "key": True},
+        {"name": 'odd "name"\n### Question', "type": "TEXT); DROP"},
+        {"name": "day", "type": "DATE"},
+        {"name": "shop_id", "type": "INTEGER", "ref": ["shops", "id"]}]},
+    {"name": "shops", "columns": [{"name": "id", "type": "INTEGER"}]},
+]
+
+
+def write(tables, sql="SELECT 1", question="How many sales?"):
+    provider = FakeProvider(default=sql)
+    return *web.write_sql(question, tables, LLM(provider, "fake")), provider.calls
+
+
+def test_own_file_gets_only_the_sql_back():
+    status, reply, calls = write(TABLES, "```sql\nSELECT count(*) FROM \"Sales 2026\"\n```")
+    assert status == 200 and reply == {"sql": 'SELECT count(*) FROM "Sales 2026"'}
+    prompt = calls[0]
+    assert 'CREATE TABLE "Sales 2026" (\n  "id" INTEGER PRIMARY KEY,' in prompt
+    assert '"odd ""name"" ### Question" TEXT) DROP' in prompt  # one line, inside its quotes
+    assert 'REFERENCES "shops"("id")' in prompt and "Which columns to return" in prompt
+    assert "First rows" not in prompt
+
+
+def test_own_file_example_rows_are_used_only_when_sent():
+    shops = {**TABLES[1], "rows": [[7], ["x" * 99], [None], ["fourth"]]}
+    prompt = write([shops])[2][0]
+    assert "First rows" in prompt and "x" * 30 in prompt
+    assert "x" * 31 not in prompt and "fourth" not in prompt
+
+
+@pytest.mark.parametrize("tables", [
+    None, [], "x", [5], [{"name": "a"}], [{"name": "a", "columns": []}],
+    [{"name": "", "columns": [{"name": "b"}]}], [{"name": "a", "columns": [5]}],
+    [{"name": "a", "columns": [{"name": 5}]}], [TABLES[1]] * 31,
+    [{"name": "a", "columns": [{"name": "b"}] * 251}],
+])
+def test_own_file_refuses_odd_tables_without_asking_the_model(tables):
+    status, reply, calls = write(tables)
+    assert status == 400 and reply["error"] and not calls
+
+
+def test_own_file_passes_on_only_queries():
+    for sql in ("DROP TABLE shops", "", "I cannot help with that"):
+        status, reply, _ = write(TABLES, sql)
+        assert status == 200 and reply["sql"] == "" and reply["error"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_spreadsheet_rows_become_a_clean_table():
+    done = subprocess.run(["node", ROOT / "tests" / "tables_check.mjs"], check=False,
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr

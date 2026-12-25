@@ -37,6 +37,26 @@ Page shows the answer, with the SQL behind a button, and saves it in the visitor
 `web/vendor/firebase.min.js` is the [Firebase](https://firebase.google.com) 13.5.1 web library
 (Apache 2.0), cut down the same way. It loads only when accounts are on.
 
+`web/vendor/tables.min.js` holds [sql.js](https://sql.js.org) 1.17.0, [read-excel-file](https://gitlab.com/catamphetamine/read-excel-file)
+9.3.32 and [Papa Parse](https://www.papaparse.com) 5.7.2 (all MIT); `web/vendor/sqlite.wasm` is sql.js's SQLite.
+
+## A visitor's own data
+
+"My own data" on the Ask page opens Excel (.xlsx), CSV and SQLite files, up to 40 MB.
+
+| What | Where it goes |
+|---|---|
+| The file and the rows of the answer | Nowhere. SQLite runs inside the visitor's browser (`web/data-worker.js`) |
+| The question, table names and column names | Our server, then Google Gemini, which writes the SQL |
+| 3 example rows of each table | The same way, only if the visitor switches it on |
+
+- `web/tables.js` tidies spreadsheets: it finds the heading row, leaves out a total line at the bottom,
+  and reads amounts like "₹ 1,20,000" and dates like 05/06/2026 (day first). The page says what it changed.
+- The database is read-only while questions run, and a query is stopped after 10 seconds.
+- These answers are not saved in the history.
+- The 47/60 score was measured on the Spider test with example rows, not on visitors' files. Expect
+  weaker answers with unclear column names or with example rows switched off.
+
 ## Try it on your computer
 
 Put `GEMINI_API_KEY` in `.env`, then:
