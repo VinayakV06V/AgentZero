@@ -30,6 +30,14 @@ function put(table) {
   db.run('BEGIN'); for (const r of table.rows) add.run(r); db.run('COMMIT'); add.free();
 }
 
+// How a text column is written, never what it says: Yes and No, or lists like "Chinese, Thai".
+const PAIRS = { no_yes: 'yes/no', n_y: 'y/n', false_true: 'true/false' };
+function habit(table, column) {
+  const t = quote(table), c = quote(column), seen = all(`SELECT DISTINCT lower(${c}) FROM ${t} WHERE ${c} IS NOT NULL LIMIT 3`).map((r) => r[0]).sort().join('_');
+  if (PAIRS[seen]) return PAIRS[seen]; if (seen === 'yes' || seen === 'no') return 'yes/no';
+  return all(`SELECT avg(instr(${c}, ', ') > 0) FROM ${t}`)[0][0] >= .2 ? 'list' : undefined;
+}
+
 function describe(notes) {
   const names = all("SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY type, rowid").map((r) => r[0]), tables = []; let columns = 0;
   for (const name of names) {
@@ -37,7 +45,7 @@ function describe(notes) {
     if (tables.length >= MOST_TABLES || columns + info.length > MOST_COLUMNS) { notes.push(`This file is very big, so only the first ${tables.length} tables are used.`); break; }
     columns += info.length;
     const refs = Object.fromEntries(all(`PRAGMA foreign_key_list(${quote(name)})`).map((r) => [r[3], [r[2], r[4]]]));
-    tables.push({ name, count: all(`SELECT count(*) FROM ${quote(name)}`)[0][0], columns: info.map((c) => ({ name: c[1], type: c[2] || 'TEXT', key: c[5] > 0, ref: refs[c[1]] })), rows: all(`SELECT * FROM ${quote(name)} LIMIT 5`).map((r) => r.map(cell)) });
+    tables.push({ name, count: all(`SELECT count(*) FROM ${quote(name)}`)[0][0], columns: info.map((c) => ({ name: c[1], type: c[2] || 'TEXT', key: c[5] > 0, ref: refs[c[1]], hint: /TEXT|CHAR/i.test(c[2]) ? habit(name, c[1]) : undefined })), rows: all(`SELECT * FROM ${quote(name)} LIMIT 5`).map((r) => r.map(cell)) });
   }
   return tables;
 }

@@ -25,7 +25,7 @@ export function createMyData() {
       return send('run', { sql }, RUN_MS, 'This query took too long, so it was stopped.');
     },
     // What goes to the server. Example rows only with the visitor's permission.
-    outline: (examples) => opened.tables.map((t) => ({ name: t.name, columns: t.columns.map((c) => ({ name: c.name, type: c.type, key: c.key, ref: c.ref })), ...(examples && { rows: t.rows.slice(0, 3).map((r) => r.map((v) => (typeof v === 'string' ? v.slice(0, 30) : v))) }) })),
+    outline: (examples) => opened.tables.map((t) => ({ name: t.name, columns: t.columns.map((c) => ({ name: c.name, type: c.type, key: c.key, ref: c.ref, hint: c.hint })), ...(examples && { rows: t.rows.slice(0, 3).map((r) => r.map((v) => (typeof v === 'string' ? v.slice(0, 30) : v))) }) })),
     close() { stop(''); files = opened = null; },
   };
 }

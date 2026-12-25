@@ -55,7 +55,7 @@ export function createAsk(view, stage) {
   }
   function preview(t) {
     const h = document.createElement('h3'), grid = document.createElement('table'), wrap = document.createElement('div'); h.textContent = `${t.name}, ${t.count.toLocaleString('en-US')} rows`;
-    const line = (tag, cells) => { const tr = document.createElement('tr'); cells.forEach((v) => { const c = document.createElement(tag); c.textContent = tag === 'th' ? v : cellText(v); tr.append(c); }); return tr; };
+    const line = (tag, cells) => { const tr = document.createElement('tr'); cells.forEach((v) => { const c = document.createElement(tag); c.textContent = tag === 'th' ? v : cellText(v, false); tr.append(c); }); return tr; };
     grid.append(line('th', t.columns.map((c) => c.name)), ...t.rows.map((r) => line('td', r))); wrap.append(h, grid); return wrap;
   }
   async function take(files) {
@@ -83,7 +83,7 @@ export function createAsk(view, stage) {
   copy.onclick = async () => { try { await navigator.clipboard.writeText(pre.textContent); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select the text to copy it'; } setTimeout(() => { copy.textContent = 'Copy the SQL'; }, 1800); };
 
   function table(x) {
-    const nums = x.columns.map((_, i) => x.rows.every((r) => r[i] === null || isNumber(r[i]))), commas = x.columns.map((_, i) => x.rows.some((r) => big(r[i]))), bars = comparable(x), top = bars ? Math.max(...x.rows.map((r) => r[1])) : 1;
+    const nums = x.columns.map((_, i) => x.rows.every((r) => r[i] === null || isNumber(r[i]))), commas = x.columns.map((c, i) => !/(^|[ _])(id|code|year|no|number|phone|pin|pincode|zip)$/i.test(c) && x.rows.some((r) => big(r[i]))), bars = comparable(x), top = bars ? Math.max(...x.rows.map((r) => r[1])) : 1;
     const line = (tag, values) => {
       const tr = document.createElement('tr');
       values.forEach((v, i) => { const c = document.createElement(tag); if (tag === 'th') c.scope = 'col'; c.textContent = tag === 'th' ? words(v) : cellText(v, commas[i]); c.classList.toggle('num', nums[i]); c.classList.toggle('date', /^\d{4}-\d\d/.test(v)); tr.append(c); });

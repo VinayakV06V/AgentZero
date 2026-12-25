@@ -29,6 +29,9 @@ MODEL = "gemini-3.5-flash-lite"  # with rules and sample rows: the setup that sc
 
 MAX_QUESTION = 300  # characters
 MAX_BODY = 100_000  # bytes: room for the names in a visitor's own file
+# What a text column looks like, so that the SQL compares with 'Yes' and not with 1.
+HINTS = {"yes/no": "'Yes' or 'No'", "y/n": "'Y' or 'N'", "true/false": "'true' or 'false'",
+         "list": "can hold several values, like 'a, b': search with LIKE"}
 MAX_TABLES, MAX_COLUMNS, MAX_NAME = 30, 250, 64
 MAX_ROWS = 50
 MAX_CELL = 200  # characters shown of one value
@@ -115,8 +118,11 @@ def outline(tables) -> tuple[str, str]:
             if isinstance(ref, list) and len(ref) == 2 and all(isinstance(r, str) for r in ref):
                 line += f' REFERENCES "{name(ref[0])}"("{name(ref[1])}")'
             lines.append(line)
+            hint = HINTS.get(str(column.get("hint")))
             if kind.upper().startswith("DATE"):
-                lines[-1] += " /* text like 2026-12-25 */"
+                hint = "text like 2026-12-25"
+            if hint:
+                lines[-1] += f" /* {hint} */"
         total += len(lines)
         if not lines or total > MAX_COLUMNS:
             raise ValueError("wrong number of columns")

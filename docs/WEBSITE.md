@@ -47,7 +47,7 @@ Page shows the answer, with the SQL behind a button, and saves it in the visitor
 | What | Where it goes |
 |---|---|
 | The file and the rows of the answer | Nowhere. SQLite runs inside the visitor's browser (`web/data-worker.js`) |
-| The question, table names and column names | Our server, then Google Gemini, which writes the SQL |
+| The question, table and column names, and how columns are written (dates, Yes/No, lists) | Our server, then Google Gemini, which writes the SQL |
 | 3 example rows of each table | The same way, only if the visitor switches it on |
 
 - `web/tables.js` tidies spreadsheets: it finds the heading row, leaves out a total line at the bottom,
