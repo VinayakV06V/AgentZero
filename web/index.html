@@ -40,7 +40,7 @@
   <section class="hero">
     <p class="ghost" aria-hidden="true">AgentZero</p>
     <h1 tabindex="-1"><span>Turning <i>questions</i></span><span><i>into answers</i> you can check</span></h1>
-    <div class="herofoot"><div><p>Type a question in plain English and get the answer. The SQL behind it is one click away.</p><div class="row"><a class="cta" href="#/ask">Ask as a guest</a><a class="cta line" href="#/signup">Create account</a></div></div>
+    <div class="herofoot"><div><p>Type a question in plain English and get the answer. The SQL behind it is one click away.</p><div class="row" data-guest><a class="cta" href="#/ask">Ask as a guest</a><a class="cta line" href="#/signup">Create account</a></div><div class="row" data-member hidden><a class="cta" href="#/ask">Ask a question</a><a class="cta line" href="#/history">Your history</a></div></div>
     <dl><div><dt>47/60</dt><dd>test questions right with Gemini 3.5 Flash-Lite</dd></div><div><dt>44/60</dt><dd>right with a small model on a laptop</dd></div></dl></div>
   </section>
   <section class="how"><div class="pin">
@@ -52,12 +52,14 @@ bags         130,000
 kitchen       41,100</code><p>The query runs on the database and you see the answer. Open the SQL when you want to check it.</p></li></ol>
   </div></section>
   <section class="score"><div><h2>47 of 60, measured on questions it had never seen</h2><p>That is with Gemini 3.5 Flash-Lite. A small Qwen 7B model running on a laptop gets 44. The questions cover 10 different databases.</p><div class="sixty" role="img" aria-label="47 of 60 test questions right"></div></div></section>
-  <section class="start"><h2>Choose how to start</h2>
+  <section class="start"><h2 data-guest>Choose how to start</h2><h2 data-member hidden>Pick up where you left off</h2>
     <ul>
-      <li><a href="#/ask/sample/2"><b>Play a sample</b><span>See a finished answer straight away</span></a></li>
-      <li><a href="#/ask"><b>Ask as a guest</b><span>No account, history stays in this browser</span></a></li>
+      <li data-guest><a href="#/ask/sample/2"><b>Play a sample</b><span>See a finished answer straight away</span></a></li>
+      <li data-guest><a href="#/ask"><b>Ask as a guest</b><span>No account, history stays in this browser</span></a></li>
       <li data-guest><a href="#/signup"><b>Create an account</b><span>Find your questions again on any device</span></a></li>
+      <li data-member hidden><a href="#/ask"><b>Ask a question</b><span>The answer is saved to your account</span></a></li>
       <li data-member hidden><a href="#/history"><b>Open your history</b><span>Go back to an earlier answer</span></a></li>
+      <li data-member hidden><a href="#/profile"><b>Edit your profile</b><span>Your picture, details and settings</span></a></li>
     </ul>
   </section>
 </div>
@@ -82,7 +84,7 @@ kitchen       41,100</code><p>The query runs on the database and you see the ans
 
 <!-- About -->
 <div class="view about" data-view="about" data-title="About | AgentZero" hidden>
-  <section data-shape="zero"><div><h1 tabindex="-1">An agent that writes the query for you</h1><p>Most data sits in databases, and databases answer only in SQL. AgentZero is the translator: you ask in English, it writes the SQL, runs it and hands you the result.</p><p>It works on data kept in tables. It is not a general chatbot, and it will not write essays or chat about the news.</p><a class="cta" href="#/ask">Try it as a guest</a></div></section>
+  <section data-shape="zero"><div><h1 tabindex="-1">An agent that writes the query for you</h1><p>Most data sits in databases, and databases answer only in SQL. AgentZero is the translator: you ask in English, it writes the SQL, runs it and hands you the result.</p><p>It works on data kept in tables. It is not a general chatbot, and it will not write essays or chat about the news.</p><a class="cta" href="#/ask" data-guest>Try it as a guest</a><a class="cta" href="#/ask" data-member hidden>Ask a question</a></div></section>
   <section data-shape="ask" data-side="right"><div><h2>What happens to your question</h2><ol class="steps"><li><b>It reads the tables.</b> Their names, columns and first few rows, so it knows how values are written.</li><li><b>It writes one query.</b> Google's Gemini 3.5 Flash-Lite does the writing, with clear rules about which columns to return.</li><li><b>It runs the query.</b> The rows that come back are your answer. If the query fails, you are told so and see no made-up answer.</li></ol></div></section>
   <section data-shape="data"><div><h2>It can look, never touch</h2><p>Every query runs on a read-only copy of the sample shop. A guard refuses anything except reading, a query that runs for more than 5 seconds is stopped, and no more than 50 rows come back.</p></div></section>
   <section data-shape="bars" data-side="right"><div><h2>How good is it, really?</h2><p>We asked 60 questions it had never seen, on 10 different databases, and compared its rows with the correct ones.</p><dl class="versus"><div><dt>Gemini 3.5 Flash-Lite</dt><dd style="--w:78.3%"><b>47 of 60</b></dd></div><div><dt>Qwen 7B on a laptop</dt><dd style="--w:73.3%"><b>44 of 60</b></dd></div></dl><p>So roughly one answer in five is wrong. That is why you can always open the SQL.</p></div></section>

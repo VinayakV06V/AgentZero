@@ -97,6 +97,8 @@ know SQL, and optionally phone and work. Only the year of birth is kept, and peo
 refused. The phone number is not checked by SMS, because Firebase needs a paid plan for that. Photos are
 made small in the browser and kept in the profile, because Firebase's file storage needs a paid plan.
 
+Members do not see the guest and create account buttons; they get their history and profile instead.
+
 The free plan allows 20,000 saved and 50,000 read entries a day. After that, history stops until the
 next day, and asking still works.
 

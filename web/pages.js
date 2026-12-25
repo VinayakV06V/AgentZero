@@ -11,7 +11,9 @@ const go = (path) => { location.hash = path; };
 export function createPages({ onCalm, onSwitch }) {
   /* who is here */
   let last;
-  if (wasMember) $$('.top [data-guest]').forEach((e) => { e.hidden = true; });
+  if (wasMember) {   // show a member their own buttons at once; the picture and the profile wait for Firebase
+    $$('[data-guest]').forEach((e) => { e.hidden = true; }); $$('[data-view=home] [data-member], [data-view=about] [data-member]').forEach((e) => { e.hidden = false; });
+  }
   onUser((u) => {
     $$('[data-guest]').forEach((e) => { e.hidden = !!u; }); $$('[data-member]').forEach((e) => { e.hidden = !u; });
     if (u) {
