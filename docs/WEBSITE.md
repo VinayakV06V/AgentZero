@@ -42,7 +42,7 @@ Page shows the answer, with the SQL behind a button, and saves it in the visitor
 
 ## A visitor's own data
 
-"My own data" on the Ask page opens Excel (.xlsx), CSV, Word (.docx, tables only) and
+The Ask page opens Excel (.xlsx), CSV, Word (.docx, tables only) and
 SQLite files, up to 40 MB together. Guests use one file at a time; members open many and ask one question
 about all of them.
 
@@ -59,7 +59,7 @@ about all of them.
   links it found. Files with no column in common cannot be mixed in one question.
 - The one-file limit for guests is only in the page. It protects nothing, since files never reach the server.
 - The database is read-only while questions run, and a query is stopped after 10 seconds.
-- These answers are not saved in the history.
+- An answer goes into the history only when the visitor presses Save answer. Download gives its rows as CSV.
 - The 47/60 score was measured on the Spider test with example rows, not on visitors' files. Expect
   weaker answers with unclear column names or with example rows switched off.
 

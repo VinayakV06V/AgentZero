@@ -39,16 +39,16 @@ export function createPages({ onCalm, onSwitch }) {
     let all;
     try { all = await history.list(); } catch { if (mine === look) hnote.textContent = 'Your history could not be opened. Check your internet and try again.'; return; }
     if (mine !== look) return;
-    $('.where', hist).textContent = currentUser() ? 'Saved in your account.' : 'Saved only in this browser.';
+    $('.where', hist).textContent = currentUser() ? 'Answers you saved, kept in your account. The newest 50 stay.' : 'Answers you saved, kept only in this browser. The newest 50 stay.';
     clear.hidden = !all.length;
     past.replaceChildren(...all.map((x, i) => {
       const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'), s = document.createElement('span'), t = document.createElement('time'), d = document.createElement('button');
-      li.style.setProperty('--i', Math.min(i, 10)); a.href = `#/ask/saved/${x.id}`; b.textContent = x.q; s.textContent = headline(x); t.textContent = day(x.at); t.dateTime = new Date(x.at).toISOString();
+      li.style.setProperty('--i', Math.min(i, 10)); a.href = `#/ask/saved/${x.id}`; b.textContent = x.q; s.textContent = headline(x) + (x.from ? `, from ${x.from}` : ''); t.textContent = day(x.at); t.dateTime = new Date(x.at).toISOString();
       d.type = 'button'; d.className = 'quiet'; d.textContent = 'Delete'; d.setAttribute('aria-label', `Delete: ${x.q}`);
       d.onclick = async () => { d.disabled = true; try { await history.drop(x.id); } catch { hnote.textContent = 'That did not work. Please try again.'; d.disabled = false; return; } const next = li.nextElementSibling || li.previousElementSibling; li.remove(); if (next) $('a', next).focus(); else openHistory(); };
       a.append(b, s, t); li.append(a, d); return li;
     }));
-    if (!all.length) { const li = document.createElement('li'), a = document.createElement('a'); li.className = 'none'; a.href = '#/ask'; a.className = 'cta'; a.textContent = 'Ask your first question'; li.append(a); past.append(li); }
+    if (!all.length) { const li = document.createElement('li'), a = document.createElement('a'); li.className = 'none'; a.href = '#/ask'; a.className = 'cta'; a.textContent = 'Ask a question and save the answer'; li.append(a); past.append(li); }
   }
   clear.onclick = async () => {
     if (!sure) { sure = true; clear.textContent = 'Really delete all?'; return; }

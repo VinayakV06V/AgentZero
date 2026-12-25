@@ -9,7 +9,7 @@ const TOTAL = /^(grand |sub ?)?totals?\b/i;
 export const isEmpty = (v) => v === null || v === undefined || (typeof v === 'string' && (v.trim() === '' || NOTHING.test(v.trim())));
 
 export function cleanName(text, i, used, fallback = 'column') {
-  let name = String(text ?? '').normalize('NFKC').trim().toLowerCase().replace(/%/g, ' percent ').replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 48);
+  let name = String(text ?? '').normalize('NFKC').trim().replace(/(\p{Ll}|\d)(\p{Lu}\p{Ll}|\p{Lu}+$)/gu, '$1_$2').toLowerCase().replace(/%/g, ' percent ').replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 48);
   if (!name) name = `${fallback}_${i + 1}`;
   if (/^\d/.test(name)) name = `${fallback === 'column' ? 'col' : fallback}_${name}`;
   if (RESERVED.has(name)) name += '_';

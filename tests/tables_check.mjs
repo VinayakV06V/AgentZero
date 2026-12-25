@@ -24,6 +24,8 @@ assert.equal(notes.length, 3);
 assert.deepEqual(shape([['A', 'B'], ['x', '12/31/2026'], ['y', '01/02/2026']], 't').rows, [['x', '2026-12-31'], ['y', '2026-01-02']]);
 // one odd cell keeps the column as written
 assert.deepEqual(shape([['a', 'b'], ['x', '5'], ['y', 'about 6']], 't').rows, [['x', '5'], ['y', 'about 6']]);
+// TotalCharges, customerID
+assert.deepEqual(shape([['customerID', 'TotalCharges', 'GST', 'City2'], ['a', ' ', 1, 'x'], ['b', '5.5', 2, 'y']], 't').columns.map((c) => c.name), ['customer_id', 'total_charges', 'gst', 'city2']);
 // years as headings, no headings, reserved words, nothing at all
 assert.deepEqual(shape([['City', 2024, 2025], ['Pune', 1, 2]], 't').columns.map((c) => c.name), ['city', 'col_2024', 'col_2025']);
 assert.deepEqual(shape([[1, 2], [3, 4]], 't').rows, [[1, 2], [3, 4]]);

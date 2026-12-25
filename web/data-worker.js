@@ -14,7 +14,7 @@ const kind = (file) => file.name.toLowerCase().split('.').pop();
 
 // [title, rows] for every sheet or table in one file
 async function sheets(file, alone) {
-  const base = file.name.replace(/\.[^.]+$/, ''), ext = kind(file);
+  const base = file.name.replace(/\.[^.]+$/, '').replace(/ ?\(\d+\)$/, ''), ext = kind(file);
   if (['csv', 'tsv', 'txt'].includes(ext)) {
     const bytes = await file.arrayBuffer(); let text;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }   // old Excel exports
@@ -100,7 +100,7 @@ function describe(notes) {
   return tables;
 }
 
-const say = (name) => name.replace(/_+/g, ' ').trim();
+const say = (name) => name.replace(/_+/g, ' ').trim(), sum = (name) => (/^total /.test(say(name)) ? say(name) : `total ${say(name)}`);
 const CODE = /(^|_)(id|no|number|code|phone|mobile|pin|pincode|zip|year|sr|serial|roll|key)$/i;
 // Questions this file can really answer, made here from its columns.
 function suggest(tables) {
@@ -108,12 +108,12 @@ function suggest(tables) {
   const numbers = t.columns.filter((c) => /INT|REAL|NUM|DEC|FLOAT|DOUBLE/i.test(c.type) && !c.key && !c.ref && !CODE.test(c.name)), dates = t.columns.filter((c) => /DATE/i.test(c.type));
   const groupsOf = (t) => t.columns.filter((c) => /TEXT|CHAR/i.test(c.type) && !c.key && !CODE.test(c.name)).filter((c) => { const n = all(`SELECT count(DISTINCT ${quote(c.name)}) FROM ${quote(t.name)}`)[0][0]; return n > 1 && n <= 40 && n < t.count; }), groups = groupsOf(t);
   const out = [`How many rows are in ${say(t.name)}?`], n = numbers.at(-1), g = groups[0];
-  if (n && g) out.unshift(`What is the total ${say(n.name)} for each ${say(g.name)}?`);
-  if (n && dates[0]) out.push(`What is the total ${say(n.name)} in each month of ${say(dates[0].name)}?`);
+  if (n && g) out.unshift(`What is the ${sum(n.name)} for each ${say(g.name)}?`);
+  if (n && dates[0]) out.push(`What is the ${sum(n.name)} in each month of ${say(dates[0].name)}?`);
   if (groups[1]) out.push(`How many rows are there for each ${say(groups[1].name)}?`); else if (g) out.push(`How many rows are there for each ${say(g.name)}?`);
   if (n) out.push(`What is the average ${say(n.name)}?`);
   const other = joined && tables.find((x) => x.name === t.columns.find((c) => c.ref).ref[0]), far = other && groupsOf(other)[0];   // a question that needs two tables
-  if (far) out.unshift(n ? `What is the total ${say(n.name)} in ${say(t.name)} for each ${say(far.name)} in ${say(other.name)}?` : `How many ${say(t.name)} rows are there for each ${say(far.name)} in ${say(other.name)}?`);
+  if (far) out.unshift(n ? `What is the ${sum(n.name)} in ${say(t.name)} for each ${say(far.name)} in ${say(other.name)}?` : `How many ${say(t.name)} rows are there for each ${say(far.name)} in ${say(other.name)}?`);
   return out.slice(0, 4);
 }
 
