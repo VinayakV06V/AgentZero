@@ -67,6 +67,7 @@ const WORDS = {
   'auth/password-does-not-meet-requirements': 'Please choose a longer password.',
   'auth/too-many-requests': 'Too many tries. Please wait a few minutes.',
   'auth/network-request-failed': 'There is no connection. Check your internet and try again.',
+  'auth/unauthorized-domain': 'Google login is not switched on for this address. On your own computer, open the site with localhost, not 127.0.0.1.',
   'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
   'auth/account-exists-with-different-credential': 'That email already uses another way to log in.',
   'auth/requires-recent-login': 'To be safe, log out, log in again, and then delete your account.',

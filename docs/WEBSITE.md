@@ -45,8 +45,9 @@ Put `GEMINI_API_KEY` in `.env`, then:
 python -m agentzero web   # http://localhost:8000
 ```
 
-On your computer, log in and create account work without Firebase: a practice account asks for no
-password and keeps everything in that browser. The online website never offers it. The sample
+With a Firebase project in `web/config.js`, log in is real on your computer too; use `localhost`, not
+`127.0.0.1`, for Google login. With `firebase = null` you get a practice account that asks for no password
+and keeps everything in that browser. The online website never offers it. The sample
 questions work without a Gemini key too.
 
 ## Put it online (Vercel, free plan)
