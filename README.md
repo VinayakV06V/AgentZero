@@ -161,9 +161,10 @@ python skill/build_zip.py   # dist/agentzero-skill.zip, ready to upload
 
 ## Website
 
-`web/` is a page where visitors ask a made-up sample shop questions in plain English and see the SQL
-and the answer. It runs on Vercel's free plan with a free Gemini key. How it works and how to put it
-online: [docs/WEBSITE.md](docs/WEBSITE.md).
+`web/` is a website where visitors ask a made-up sample shop questions in plain English. They see the
+answer first and can open the SQL to check it. Guests keep their history in the browser; members keep
+it in an account (Firebase, optional). It runs on Vercel's free plan with a free Gemini key. How it
+works and how to put it online: [docs/WEBSITE.md](docs/WEBSITE.md).
 
 ## Project layout
 

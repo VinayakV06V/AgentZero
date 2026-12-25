@@ -120,7 +120,15 @@ def test_server_answers_and_serves_the_page(server):
     assert resp.getheader("Cache-Control") == "no-store"
     status, body, _ = server("GET", "/", None)
     assert status == 200 and b"AgentZero" in body
-    assert server("GET", "/site.js", None)[2].getheader("Content-Type") == "text/javascript"
+    script = server("GET", "/site.js", None)[2]
+    assert script.getheader("Content-Type") == "text/javascript"
+    assert script.getheader("Cache-Control") == "no-cache"
+
+
+def test_a_busy_port_is_explained():
+    with web.LocalServer(("127.0.0.1", 0), web.LocalHandler) as other, \
+            pytest.raises(SystemExit, match="is busy"):
+        web.serve(other.server_port)
 
 
 @pytest.mark.parametrize("status, kwargs", [
@@ -132,6 +140,11 @@ def test_server_answers_and_serves_the_page(server):
 def test_server_refuses_what_it_should(server, status, kwargs):
     got, body, _ = server(**kwargs)
     assert got == status and ("error" in json.loads(body)) == (status != 200)
+
+
+def test_waking_the_server_does_not_use_up_a_question(server):
+    assert [server("GET", "/api/ask", None)[0] for _ in range(4)] == [204] * 4
+    assert server()[0] == 200
 
 
 def test_server_limits_each_visitor(server):
