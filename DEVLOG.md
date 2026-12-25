@@ -8,7 +8,7 @@
 - The server returns only SQL. It runs on the visitor's side in SQLite (WebAssembly), read-only, with
   a 10 second limit.
 - Messy spreadsheets: titles above the headings, total lines, amounts and dates typed as text.
-- The Ask page opens on your own data. The example shop moved behind a button and shows its tables first.
+- The Ask page opens on your own data. The example shop moved to a link beside Privacy and shows its tables first.
 - Answers are saved only when you press Save answer, and any answer can be downloaded as CSV.
 - Not measured yet: how often the answers are right on people's own files.
 
