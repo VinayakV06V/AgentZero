@@ -182,16 +182,33 @@ class LocalHandler(AskHandler, SimpleHTTPRequestHandler):
         else:
             SimpleHTTPRequestHandler.do_GET(self)
 
+    def end_headers(self):
+        # Browsers must ask again for each file, or they mix old and new files after an update.
+        if self.command == "GET":
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def guess_type(self, path):
         # Windows can name .js files text/plain, and browsers then refuse to run them.
         return "text/javascript" if str(path).endswith(".js") else super().guess_type(path)
 
 
+class LocalServer(ThreadingHTTPServer):
+    # On Windows, reuse would let two servers share a port, and the older one could keep answering.
+    allow_reuse_address = os.name != "nt"
+
+
 def serve(port: int) -> None:
     if not os.getenv("GEMINI_API_KEY", "").strip():
         print("GEMINI_API_KEY is not set in .env, so only the sample questions will work.")
-    with ThreadingHTTPServer(("127.0.0.1", port), LocalHandler) as server:
+    try:
+        server = LocalServer(("127.0.0.1", port), LocalHandler)
+    except OSError:
+        raise SystemExit(f"Port {port} is busy: another program, maybe an older AgentZero window, is "
+                         "using it. Close that window and try again.") from None
+    with server:
         print(f"AgentZero is running at http://localhost:{port} (press Ctrl+C to stop)")
+        print(f"Showing the pages in {ROOT / 'web'}")
         try:
             server.serve_forever()
         except KeyboardInterrupt:
