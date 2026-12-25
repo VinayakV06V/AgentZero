@@ -16,7 +16,7 @@ export function createBackend() {
     profile: { get: async () => all.profile, async save(p) { all.profile = p; keep(); } },
     history: {
       list: async () => all.history,
-      async add(e) { all.history = [e, ...all.history.filter((x) => x.q !== e.q)].slice(0, 50); keep(); },
+      async add(e) { all.history = [e, ...all.history.filter((x) => x.q !== e.q || (x.from || '') !== (e.from || ''))].slice(0, 50); keep(); },
       async drop(id) { all.history = all.history.filter((x) => x.id !== id); keep(); },
       async clear() { all.history = []; keep(); },
     },

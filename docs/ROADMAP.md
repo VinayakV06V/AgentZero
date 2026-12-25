@@ -36,7 +36,7 @@ test questions** it has never seen.
 | --- | --- | --- |
 | Done | Learning curve: baseline vs. with memory per round (`plot` draws it as SVG) | Curve in README |
 | Done | Skill version: `skill/agentzero/` (SKILL.md + one script, read-only queries, memory of confirmed answers) and a zip builder | `python skill/build_zip.py` packs it |
-| Built | Website: ask a sample shop in plain English, see the answer, open the SQL, with guest and member history ([how](WEBSITE.md)) | The live link works |
+| Built | Website: ask a sample shop in plain English, see the answer, open the SQL, with guest and member history, or ask your own Excel, CSV, Word or SQLite files ([how](WEBSITE.md)) | The live link works |
 | Next | Dashboard: lessons with wins, losses, source; edit/delete | Shows real lessons |
 | | Question explorer: prompt, lessons used, SQL, pass/fail | Click a failure, see why |
 | | Experiments: 2 models, memory on vs. off | Results table in README |

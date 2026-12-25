@@ -36,7 +36,7 @@ export function createBackend(config, { emulators } = {}) {
       async list() { return (await newest()).docs.slice(0, KEEP).map((d) => ({ ...JSON.parse(d.data().data), id: d.id, at: d.data().at })); },
       async add(entry) {
         const { id, at, ...rest } = entry, old = (await newest()).docs, batch = F.writeBatch(db);
-        old.filter((d, i) => i >= KEEP - 1 || d.data().q === entry.q).forEach((d) => batch.delete(d.ref));
+        old.filter((d, i) => i >= KEEP - 1 || (d.data().q === entry.q && (JSON.parse(d.data().data).from || '') === (entry.from || ''))).forEach((d) => batch.delete(d.ref));
         batch.set(F.doc(mine(), id), { at, q: entry.q, data: JSON.stringify(rest) });
         await batch.commit();
       },

@@ -13,9 +13,12 @@ export const saveSetting = (key, value) => { settings[key] = value; write(SETTIN
 // A very wide answer is cut, so that it fits in one saved entry.
 const fit = (entry) => { const e = { ...entry, rows: [...entry.rows] }; while (e.rows.length > 1 && JSON.stringify(e).length > MAX_ENTRY) { e.rows.length = Math.ceil(e.rows.length / 2); e.more = true; } return e; };
 
+// The same question about the same files replaces the older answer.
+export const sameAs = (a) => (b) => a.q === b.q && (a.from || '') === (b.from || '');
+
 const guest = {
   async list() { return read(HISTORY, []); },
-  async add(entry) { write(HISTORY, [entry, ...read(HISTORY, []).filter((e) => e.q !== entry.q)].slice(0, KEEP)); },
+  async add(entry) { write(HISTORY, [entry, ...read(HISTORY, []).filter((e) => !sameAs(entry)(e))].slice(0, KEEP)); },
   async drop(id) { write(HISTORY, read(HISTORY, []).filter((e) => e.id !== id)); },
   async clear() { write(HISTORY, []); },
 };

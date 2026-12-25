@@ -1,5 +1,17 @@
 # Dev log
 
+## 2026-12-25: ask your own Excel, CSV, Word or SQLite files
+- Members can open many files and ask across them; guests use one at a time. Matching columns are found
+  from the values and sent as links, because the names alone (`ID`, `Customer ID`) can mislead.
+- "My own data" on the Ask page. The file opens in the browser and is never uploaded: only the
+  question and the table and column names are sent, plus 3 example rows if the visitor allows it.
+- The server returns only SQL. It runs on the visitor's side in SQLite (WebAssembly), read-only, with
+  a 10 second limit.
+- Messy spreadsheets: titles above the headings, total lines, amounts and dates typed as text.
+- The Ask page opens on your own data. The example shop moved to a link beside Privacy and shows its tables first.
+- Answers are saved only when you press Save answer, and any answer can be downloaded as CSV.
+- Not measured yet: how often the answers are right on people's own files.
+
 ## 2026-12-24: website pages, accounts and history
 - The answer comes first; the SQL opens with a button (a setting can keep it open).
 - New pages, all in one page load so the 3D shape carries over: ask, about, history, profile, log

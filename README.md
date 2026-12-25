@@ -162,7 +162,8 @@ python skill/build_zip.py   # dist/agentzero-skill.zip, ready to upload
 ## Website
 
 `web/` is a website where visitors ask a made-up sample shop questions in plain English. They see the
-answer first and can open the SQL to check it. Guests keep their history in the browser; members keep
+answer first and can open the SQL to check it. They can also open their own Excel, CSV, Word
+or SQLite file, which stays in their browser. Guests keep their history in the browser; members keep
 it in an account (Firebase, optional). It runs on Vercel's free plan with a free Gemini key. How it
 works and how to put it online: [docs/WEBSITE.md](docs/WEBSITE.md).
 
