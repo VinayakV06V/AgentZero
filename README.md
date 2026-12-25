@@ -12,6 +12,9 @@ relevant rules on later questions. Every lesson is inspectable in a dashboard.
 > yet: still 44/60 after practising 131 questions. Next: make memory help, then a dashboard. See the
 > [roadmap](docs/ROADMAP.md).
 >
+> **Try it live:** [ask-agentzero.vercel.app](https://ask-agentzero.vercel.app/). Ask questions about your own Excel,
+> CSV, Word or SQLite files in plain English.
+>
 > **Now on Agensi:** AgentZero is also a ready-made skill for AI assistants.
 > [Get it on Agensi](https://www.agensi.io/skills/agentzero-ask-your-sqlite-database) ($5, one-time).
 
@@ -161,7 +164,7 @@ python skill/build_zip.py   # dist/agentzero-skill.zip, ready to upload
 
 ## Website
 
-`web/` is a website where visitors ask a made-up sample shop questions in plain English. They see the
+Live at **[ask-agentzero.vercel.app](https://ask-agentzero.vercel.app/)**. `web/` is a website where visitors ask a made-up sample shop questions in plain English. They see the
 answer first and can open the SQL to check it. They can also open their own Excel, CSV, Word
 or SQLite file, which stays in their browser. Guests keep their history in the browser; members keep
 it in an account (Firebase, optional). It runs on Vercel's free plan with a free Gemini key. How it

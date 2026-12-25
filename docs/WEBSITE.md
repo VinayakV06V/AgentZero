@@ -1,6 +1,8 @@
 # The website
 
-Visitors type a question about a made-up shop and see the answer. The SQL behind it opens with one click.
+Live at <https://ask-agentzero.vercel.app/>. Every merge to `main` puts the new version online.
+
+Visitors type a question about their own files, or a made-up shop, and see the answer. The SQL behind it opens with one click.
 
 ```
 Visitor types a question
